@@ -255,3 +255,81 @@ select, input[type="checkbox"] { accent-color: var(--gold); }
 .p2-hud { left: 50%; }
 .split .hud-p1 { width: 50%; }
 .split .hud-p2 { left: 50%; width: 50%; }
+
+.cinematic {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.letterbox {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 11vh;
+  background: #000;
+}
+.letterbox.top { top: 0; }
+.letterbox.bottom { bottom: 0; }
+.cine-copy {
+  position: absolute;
+  left: 6vw;
+  right: 28vw;
+  bottom: 13vh;
+  text-align: left;
+  padding: 14px 18px;
+  background: linear-gradient(90deg, rgba(0,0,0,0.78), rgba(0,0,0,0.28));
+  border-left: 3px solid var(--gold);
+}
+.cine-copy h2, .cine-copy .sub, .cine-copy .brand {
+  text-shadow: 0 2px 8px #000;
+}
+.cine-actions {
+  position: absolute;
+  right: 24px;
+  bottom: 14vh;
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+}
+.dispatch {
+  position: absolute;
+  top: 16vh;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: min(720px, 86vw);
+  padding: 18px 24px;
+  border: 1px solid #d64545;
+  background: rgba(40, 8, 8, 0.82);
+  text-align: center;
+  box-shadow: 0 0 40px rgba(214, 69, 69, 0.35);
+}
+.dispatch h2 { color: #ffd0d0; }
+.timer-warn { color: #f3d77a; }
+.timer-critical { color: #ff6b6b; animation: pulse 0.6s infinite alternate; }
+@keyframes pulse { from { opacity: 0.55; } to { opacity: 1; } }
+.hud-m1 {
+  position: absolute;
+  left: 16px;
+  bottom: 118px;
+  width: 260px;
+  padding: 10px 12px;
+  background: rgba(6, 6, 10, 0.78);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+}
+#hud-m1 .stat-value { font-size: 16px; }
+#hud-m1 .bar { width: 100%; }
+.intruder-row { margin: 4px 0 6px; font-size: 12px; }
+.intruder-row span { display: inline-block; margin-right: 8px; }
+.debrief-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.debrief-lines { list-style: none; padding: 0; margin: 0 0 12px; }
+.debrief-lines li {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(212,175,55,0.18);
+  padding: 6px 0;
+}

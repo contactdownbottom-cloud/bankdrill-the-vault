@@ -78,7 +78,7 @@ export function createWeaponMesh(id: WeaponId, mats: MaterialLibrary): THREE.Gro
 export function createHumanoid(
   kind: CharacterId | 'enemy' | 'civilian',
   mats: MaterialLibrary,
-  opts: { maskOn?: boolean; enemyKind?: string } = {},
+  opts: { maskOn?: boolean; enemyKind?: string; accent?: number } = {},
 ): HumanoidRig {
   const root = new THREE.Group();
   const hips = new THREE.Group();
@@ -124,6 +124,14 @@ export function createHumanoid(
   chest.castShadow = true;
   torso.add(chest);
 
+  if (opts.accent !== undefined) {
+    const band = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.08, 0.24),
+      new THREE.MeshStandardMaterial({ color: opts.accent, emissive: opts.accent, emissiveIntensity: 0.35, roughness: 0.4 }),
+    );
+    band.position.set(0, 0.42, 0.08);
+    torso.add(band);
+  }
   if (heavy) {
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, 0.22), mats.hqBlack);
     plate.position.set(0, 0.32, 0.04);

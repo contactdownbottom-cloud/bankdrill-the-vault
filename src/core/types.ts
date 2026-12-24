@@ -32,6 +32,8 @@ export type GameScreen =
   | 'playing'
   | 'paused'
   | 'settings'
+  | 'cinematic'
+  | 'missionSelect'
   | 'missionComplete'
   | 'missionFailed'
   | 'campaignComplete';
@@ -127,6 +129,8 @@ export interface SaveData {
   campaignUnlocked: number;
   campaignCompleted: number[];
   scores: Record<string, number>;
+  currency: number;
+  missionRanks: Record<string, string>;
   achievements: string[];
   selectedCharacter: CharacterId;
   loadouts: Record<CharacterId, Loadout>;
@@ -289,22 +293,26 @@ export const MISSIONS: MissionDef[] = [
   {
     id: 1,
     key: 'm1',
-    title: 'Main Street Perimeter',
-    location: 'BANKDRILL HQ Exterior — Main Street',
+    title: 'The Headquarters Heist',
+    location: 'BANKDRILL Headquarters — Rochester, NY',
     briefing:
-      'Intruders are probing the downtown perimeter. Hold Main Street, patrol in the armored SUV, and keep the headquarters facade secure.',
-    objectives: ['Defend the HQ exterior', 'Clear the first assault wave', 'Complete a vehicle patrol loop'],
-    spawn: { x: 0, y: 0, z: 8 },
-    partnerSpawn: { x: 3.2, y: 0, z: 9 },
-    timeLimit: 240,
-    waves: 3,
-    enemyBudget: 10,
+      'Four intruders are hitting BANKDRILL HQ. Stop the crew, recover the stolen treasure, secure the security area and underground vault, and evacuate every civilian before the escape clock hits zero.',
+    objectives: [
+      'Stop all four intruders',
+      'Recover all stolen treasure',
+      'Secure the Security Area and Underground Vault',
+    ],
+    spawn: { x: 0, y: 0, z: -18 },
+    partnerSpawn: { x: 2.6, y: 0, z: -17.2 },
+    timeLimit: 300,
+    waves: 1,
+    enemyBudget: 4,
     weather: 'rain',
-    timeOfDay: 0.82,
-    vehiclePatrol: true,
-    rescueCivilians: 0,
-    recoverGold: 0,
-    defendPoint: { x: 0, y: 0, z: -24, radius: 18 },
+    timeOfDay: 0.84,
+    vehiclePatrol: false,
+    rescueCivilians: 4,
+    recoverGold: 8,
+    defendPoint: { x: 0, y: 0, z: -36, radius: 22 },
   },
   {
     id: 2,

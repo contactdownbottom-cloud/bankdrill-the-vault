@@ -55,6 +55,8 @@ export function defaultSave(): SaveData {
     campaignUnlocked: 1,
     campaignCompleted: [],
     scores: {},
+    currency: 0,
+    missionRanks: {},
     achievements: [],
     selectedCharacter: 'guardOne',
     loadouts: {
@@ -95,6 +97,8 @@ export function loadSave(): SaveData {
       audio: { ...base.audio, ...parsed.audio },
       upgrades: { ...base.upgrades, ...parsed.upgrades },
       scores: { ...base.scores, ...parsed.scores },
+      currency: parsed.currency ?? 0,
+      missionRanks: { ...base.missionRanks, ...parsed.missionRanks },
       campaignCompleted: parsed.campaignCompleted ?? [],
       achievements: parsed.achievements ?? [],
       unlockedCosmetics: parsed.unlockedCosmetics ?? ['default'],

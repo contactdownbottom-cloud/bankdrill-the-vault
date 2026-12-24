@@ -514,6 +514,9 @@ export class WorldBuilder {
     interactables.push({ id: 'gold-5', kind: 'gold', x: -4, y: -10, z: -84, radius: 2.2, label: 'Secure cash pallet' });
     interactables.push({ id: 'gold-6', kind: 'gold', x: 4, y: -10, z: -84, radius: 2.2, label: 'Secure cash pallet' });
     interactables.push({ id: 'patrol', kind: 'extract', x: 0, y: 2.2, z: 104, radius: 8, label: 'Patrol checkpoint' });
+    interactables.push({ id: 'm1-security', kind: 'terminal', x: -12, y: -10, z: -40, radius: 2.4, label: 'Secure Security Console' });
+    interactables.push({ id: 'm1-vault-lock', kind: 'terminal', x: 0, y: -10, z: -52, radius: 2.6, label: 'Lock Vault Security Terminal' });
+    interactables.push({ id: 'm1-evac', kind: 'extract', x: 0, y: 0, z: -16, radius: 5.5, label: 'HQ Safe Evacuation Zone' });
   }
 }
 
