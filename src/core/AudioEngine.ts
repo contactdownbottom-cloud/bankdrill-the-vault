@@ -77,6 +77,32 @@ export class AudioEngine {
     this.tone(520, 0.18, 'sawtooth', 0.1, 0.18);
   }
 
+  dispatchAlarm(): void {
+    this.tone(880, 0.22, 'sawtooth', 0.14);
+    this.tone(440, 0.28, 'square', 0.1, 0.2);
+    this.tone(880, 0.22, 'sawtooth', 0.14, 0.42);
+    this.burst(0.35, 220, 0.18);
+  }
+
+  cinematicWhoosh(): void {
+    this.burst(0.28, 90, 0.12);
+    this.tone(140, 0.22, 'sine', 0.05);
+  }
+
+  timerWarn(urgent: boolean): void {
+    this.tone(urgent ? 980 : 720, urgent ? 0.12 : 0.08, 'square', urgent ? 0.12 : 0.07);
+  }
+
+  pickup(): void {
+    this.tone(520, 0.08, 'triangle', 0.09);
+    this.tone(780, 0.1, 'triangle', 0.08, 0.07);
+  }
+
+  radio(): void {
+    this.burst(0.08, 900, 0.08);
+    this.tone(640, 0.1, 'square', 0.05, 0.04);
+  }
+
   thunder(): void {
     this.burst(0.7, 80, 0.45);
   }

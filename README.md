@@ -25,6 +25,7 @@ npm run preview
 - Explorable downtown grid, Genesee River bridge, enterable HQ, rooftop helipad, and underground vault
 - Guard One and Guard Two with procedural animation, abilities, and armory loadouts
 - Third-person camera, weapon wheel, five firearms, melee, armored SUV
+- Mission 01: The Headquarters Heist with a 9-step 3D cinematic, Guard One / Guard Two select, 5:00 countdown, four named intruders, civilian evacuation, treasure recovery, security and vault objectives, and a ranked debrief that unlocks Mission 02
 - 10-mission vault defense campaign, AI partner, local split-screen co-op
 - Keyboard/mouse and Xbox / DualSense gamepad support with remapping and haptics
 - Procedural Web Audio, localStorage saves, graphics presets, live FPS counter

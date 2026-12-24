@@ -57,6 +57,11 @@ type UiHandler = {
   onArmoryChange: () => void;
   onSettingsBack: () => void;
   onCycleElevator?: (floor: number) => void;
+  onSkipCinematic?: () => void;
+  onSkipAllCinematic?: () => void;
+  onMission01Confirm?: (character: CharacterId, coop: boolean) => void;
+  onRetryMission?: () => void;
+  onLaunchMission02?: () => void;
 };
 
 export class UI {
@@ -65,6 +70,8 @@ export class UI {
   handlers: UiHandler;
   private hud!: HTMLElement;
   private screens: Record<string, HTMLElement> = {};
+  private m1Character: CharacterId = 'guardOne';
+  private m1Coop = false;
 
   constructor(root: HTMLElement, save: SaveData, handlers: UiHandler) {
     this.root = root;
@@ -148,16 +155,63 @@ export class UI {
       </div>
       <div class="screen hidden" id="screen-complete">
         <div class="panel">
+          <div class="brand">Mission Debrief</div>
           <h2>Mission Complete</h2>
           <p class="muted" id="complete-text"></p>
-          <button class="menu-btn" data-act="quit">Continue</button>
+          <div id="debrief-body"></div>
+          <div class="row" style="margin-top:16px">
+            <button class="menu-btn hidden" id="btn-mission-02" data-act="mission-02">Launch Mission 02</button>
+            <button class="menu-btn" data-act="quit">Return to HQ / Menu</button>
+          </div>
         </div>
       </div>
       <div class="screen hidden" id="screen-failed">
         <div class="panel">
           <h2>Mission Failed</h2>
           <p class="muted" id="failed-text"></p>
-          <button class="menu-btn" data-act="quit">Return to Title</button>
+          <div class="row">
+            <button class="menu-btn hidden" id="btn-retry-m1" data-act="retry-mission">Retry Mission 01</button>
+            <button class="menu-btn" data-act="quit">Main Menu</button>
+          </div>
+        </div>
+      </div>
+      <div class="cinematic hidden" id="cinematic-overlay">
+        <div class="letterbox top"></div>
+        <div class="letterbox bottom"></div>
+        <div class="cine-copy">
+          <div class="brand" id="cine-step">Step 1 / 9</div>
+          <h2 id="cine-title">Cinematic Intro</h2>
+          <p class="sub" id="cine-caption"></p>
+        </div>
+        <div class="dispatch hidden" id="dispatch-alert">
+          <div class="brand">Emergency Dispatch</div>
+          <h2>CODE RED — BANKDRILL HQ BREACH IN PROGRESS</h2>
+        </div>
+        <div class="cine-actions interactive">
+          <button class="menu-btn" data-act="skip-cut">Skip / Next Cut</button>
+          <button class="menu-btn" data-act="skip-all">Skip Intro</button>
+        </div>
+      </div>
+      <div class="screen hidden" id="screen-m1-select">
+        <div class="panel">
+          <div class="brand">Step 7 / 9 · Character Selection</div>
+          <h2>Choose Your Guard</h2>
+          <p class="sub">Select Guard One or Guard Two, then drop straight into the headquarters fight.</p>
+          <div class="row">
+            <div class="card selected" data-m1-char="guardOne">
+              <h3>Guard One</h3>
+              <p class="muted">Athletic operative. Precision Focus and Tactical Dash.</p>
+            </div>
+            <div class="card" data-m1-char="guardTwo">
+              <h3>Guard Two</h3>
+              <p class="muted">Heavy armored operative. Ballistic Shield and gold AK-47.</p>
+            </div>
+          </div>
+          <div class="row" style="margin-top:16px">
+            <button class="menu-btn active" data-m1-mode="solo">Single-Player</button>
+            <button class="menu-btn" data-m1-mode="coop">2-Player Co-op</button>
+          </div>
+          <button class="menu-btn" data-act="m1-confirm" style="margin-top:16px">Activate Player Control</button>
         </div>
       </div>
       <div class="hud hidden" id="hud">
@@ -183,6 +237,16 @@ export class UI {
             <div class="muted" id="hud-timer">00:00</div>
           </div>
         </div>
+        <div class="hud-m1 hidden" id="hud-m1">
+          <div class="stat-label">Intruders Stopped</div>
+          <div class="stat-value" id="hud-m1-intruders">0 / 4</div>
+          <div id="hud-m1-tracker"></div>
+          <div class="stat-label">Civilians Rescued</div>
+          <div class="stat-value" id="hud-m1-civs">0 / 4</div>
+          <div class="stat-label">Treasure Recovered</div>
+          <div class="stat-value" id="hud-m1-treasure">0 / 8</div>
+          <div class="muted" id="hud-m1-hq">Security Area · Vault</div>
+        </div>
         <div class="hud-bl">
           <div class="stat-label" id="hud-weapon">Gold AK-47</div>
           <div class="stat-value" id="hud-ammo">30 / 180</div>
@@ -203,9 +267,11 @@ export class UI {
     `;
 
     this.hud = this.root.querySelector('#hud')!;
-    for (const id of ['title', 'character', 'armory', 'briefing', 'settings', 'pause', 'complete', 'failed']) {
+    for (const id of ['title', 'character', 'armory', 'briefing', 'settings', 'pause', 'complete', 'failed', 'm1-select']) {
       this.screens[id] = this.root.querySelector(`#screen-${id}`)!;
     }
+    this.m1Character = 'guardOne';
+    this.m1Coop = false;
 
     this.root.querySelectorAll('[data-act]').forEach((el) => {
       el.addEventListener('click', () => this.handle((el as HTMLElement).dataset.act || ''));
@@ -218,6 +284,20 @@ export class UI {
         el.classList.add('selected');
       });
     });
+    this.root.querySelectorAll('[data-m1-char]').forEach((el) => {
+      el.addEventListener('click', () => {
+        this.m1Character = ((el as HTMLElement).dataset.m1Char as CharacterId) || 'guardOne';
+        this.root.querySelectorAll('[data-m1-char]').forEach((c) => c.classList.remove('selected'));
+        el.classList.add('selected');
+      });
+    });
+    this.root.querySelectorAll('[data-m1-mode]').forEach((el) => {
+      el.addEventListener('click', () => {
+        this.m1Coop = (el as HTMLElement).dataset.m1Mode === 'coop';
+        this.root.querySelectorAll('[data-m1-mode]').forEach((c) => c.classList.remove('active'));
+        el.classList.add('active');
+      });
+    });
     this.buildMissions();
     this.buildSettings();
     this.buildArmory();
@@ -227,11 +307,38 @@ export class UI {
   show(screen: string | null): void {
     Object.values(this.screens).forEach((s) => s.classList.add('hidden'));
     this.hud.classList.add('hidden');
+    this.root.querySelector('#cinematic-overlay')?.classList.add('hidden');
     if (screen === 'playing') {
       this.hud.classList.remove('hidden');
       return;
     }
+    if (screen === 'cinematic') {
+      this.root.querySelector('#cinematic-overlay')?.classList.remove('hidden');
+      return;
+    }
     if (screen && this.screens[screen]) this.screens[screen].classList.remove('hidden');
+  }
+
+  showCinematic(step: number, title: string, caption: string, dispatch: boolean): void {
+    this.show('cinematic');
+    (this.root.querySelector('#cine-step') as HTMLElement).textContent = `Step ${step} / 9`;
+    (this.root.querySelector('#cine-title') as HTMLElement).textContent = title;
+    (this.root.querySelector('#cine-caption') as HTMLElement).textContent = caption;
+    this.root.querySelector('#cinematic-overlay')?.setAttribute('data-cine-step', String(step));
+    this.root.querySelector('#dispatch-alert')?.classList.toggle('hidden', !dispatch);
+  }
+
+  showMission01Select(character: CharacterId, coop: boolean): void {
+    this.m1Character = character;
+    this.m1Coop = coop;
+    this.show('m1-select');
+    this.root.querySelectorAll('[data-m1-char]').forEach((c) => {
+      c.classList.toggle('selected', (c as HTMLElement).dataset.m1Char === character);
+    });
+    this.root.querySelectorAll('[data-m1-mode]').forEach((c) => {
+      const mode = (c as HTMLElement).dataset.m1Mode;
+      c.classList.toggle('active', coop ? mode === 'coop' : mode === 'solo');
+    });
   }
 
   toast(text: string): void {
@@ -243,10 +350,89 @@ export class UI {
 
   setComplete(text: string): void {
     (this.root.querySelector('#complete-text') as HTMLElement).textContent = text;
+    (this.root.querySelector('#debrief-body') as HTMLElement).innerHTML = '';
+    this.root.querySelector('#btn-mission-02')?.classList.add('hidden');
   }
 
   setFailed(text: string): void {
     (this.root.querySelector('#failed-text') as HTMLElement).textContent = text;
+    this.root.querySelector('#btn-retry-m1')?.classList.add('hidden');
+  }
+
+  setMission01Debrief(debrief: {
+    success: boolean;
+    score: number;
+    lines: { label: string; value: number }[];
+    currencyAwarded: number;
+    currencyTotal: number;
+    civiliansRescued: number;
+    civilianTotal: number;
+    treasureRecovered: number;
+    treasureTotal: number;
+    rank: string;
+    bonusCivilians: boolean;
+    bonusSpeed: boolean;
+    unlockedMission02: boolean;
+    reason?: string;
+  }): void {
+    if (debrief.success) {
+      (this.root.querySelector('#complete-text') as HTMLElement).textContent =
+        `Headquarters secured. Rank ${debrief.rank}. Currency +$${debrief.currencyAwarded}.`;
+      (this.root.querySelector('#debrief-body') as HTMLElement).innerHTML = `
+        <div class="debrief-grid">
+          <div><div class="stat-label">Mission Score</div><div class="stat-value" id="debrief-score">${debrief.score}</div></div>
+          <div><div class="stat-label">Mission Rank</div><div class="stat-value" id="debrief-rank">${debrief.rank}</div></div>
+          <div><div class="stat-label">Player Currency</div><div class="stat-value" id="debrief-cash">$${debrief.currencyTotal}</div></div>
+          <div><div class="stat-label">Rescued Civilians</div><div class="stat-value" id="debrief-civs">${debrief.civiliansRescued} / ${debrief.civilianTotal}</div></div>
+          <div><div class="stat-label">Recovered Treasure</div><div class="stat-value" id="debrief-treasure">${debrief.treasureRecovered} / ${debrief.treasureTotal}</div></div>
+        </div>
+        <ul class="debrief-lines">
+          ${debrief.lines.map((line) => `<li><span>${line.label}</span><strong>${line.value}</strong></li>`).join('')}
+        </ul>
+        <p class="muted">Bonus — Save every civilian: ${debrief.bonusCivilians ? 'Awarded' : 'Missed'} · Complete within 5 minutes: ${debrief.bonusSpeed ? 'Awarded' : 'Missed'}</p>
+        <p class="muted">${debrief.unlockedMission02 ? 'Mission 02 unlocked.' : ''}</p>
+      `;
+      this.root.querySelector('#btn-mission-02')?.classList.toggle('hidden', !debrief.unlockedMission02);
+    } else {
+      (this.root.querySelector('#failed-text') as HTMLElement).textContent =
+        debrief.reason ?? 'The intruders escaped with the headquarters haul.';
+      this.root.querySelector('#btn-retry-m1')?.classList.remove('hidden');
+    }
+  }
+
+  updateMission01Hud(hud: {
+    timerLabel: string;
+    urgency: 'normal' | 'warn' | 'critical';
+    intrudersStopped: number;
+    intruderTotal: number;
+    intruders: { name: string; health: number; maxHealth: number; status: string }[];
+    civiliansRescued: number;
+    civilianTotal: number;
+    treasureRecovered: number;
+    treasureTotal: number;
+    securitySecured: boolean;
+    vaultSecured: boolean;
+    objective: string;
+  } | null): void {
+    const panel = this.root.querySelector('#hud-m1') as HTMLElement;
+    panel.classList.toggle('hidden', !hud);
+    if (!hud) return;
+    (this.root.querySelector('#hud-objective') as HTMLElement).textContent = hud.objective;
+    const timer = this.root.querySelector('#hud-timer') as HTMLElement;
+    timer.textContent = hud.timerLabel;
+    timer.classList.toggle('timer-warn', hud.urgency === 'warn');
+    timer.classList.toggle('timer-critical', hud.urgency === 'critical');
+    (this.root.querySelector('#hud-m1-intruders') as HTMLElement).textContent = `${hud.intrudersStopped} / ${hud.intruderTotal} Intruders Stopped`;
+    (this.root.querySelector('#hud-m1-civs') as HTMLElement).textContent = `${hud.civiliansRescued} / ${hud.civilianTotal}`;
+    (this.root.querySelector('#hud-m1-treasure') as HTMLElement).textContent = `${hud.treasureRecovered} / ${hud.treasureTotal}`;
+    (this.root.querySelector('#hud-m1-hq') as HTMLElement).textContent =
+      `Security ${hud.securitySecured ? 'SECURED' : 'OPEN'} · Vault ${hud.vaultSecured ? 'SECURED' : 'OPEN'}`;
+    (this.root.querySelector('#hud-m1-tracker') as HTMLElement).innerHTML = hud.intruders
+      .map((i) => {
+        const pct = Math.max(0, (i.health / i.maxHealth) * 100);
+        return `<div class="intruder-row"><span>${i.name}</span><span>${i.status}</span><div class="bar hp"><span style="width:${pct}%"></span></div></div>`;
+      })
+      .join('');
   }
 
   updateHud(state: HudState): void {
@@ -314,6 +500,11 @@ export class UI {
       this.handlers.onSaveSettings();
       this.handlers.onSettingsBack();
     }
+    if (act === 'skip-cut') this.handlers.onSkipCinematic?.();
+    if (act === 'skip-all') this.handlers.onSkipAllCinematic?.();
+    if (act === 'm1-confirm') this.handlers.onMission01Confirm?.(this.m1Character, this.m1Coop);
+    if (act === 'retry-mission') this.handlers.onRetryMission?.();
+    if (act === 'mission-02') this.handlers.onLaunchMission02?.();
   }
 
   private buildMissions(): void {
