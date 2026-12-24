@@ -1,0 +1,20 @@
+{
+  "name": "bankdrill-the-vault",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "BANKDRILL: THE VAULT — photorealistic-styled 3D third-person urban action-adventure browser game set in Rochester, NY.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.5"
+  }
+}
