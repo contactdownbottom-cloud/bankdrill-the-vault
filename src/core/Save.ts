@@ -1,0 +1,116 @@
+import {
+  DEFAULT_GAMEPAD,
+  DEFAULT_KEYBOARD,
+  type AudioSettings,
+  type CharacterId,
+  type ControlSettings,
+  type GraphicsSettings,
+  type Loadout,
+  type SaveData,
+} from './types';
+
+const KEY = 'bankdrill-the-vault-save-v1';
+
+export function defaultLoadout(id: CharacterId): Loadout {
+  return {
+    primary: id === 'guardTwo' ? 'goldAK' : 'pistol',
+    secondary: id === 'guardTwo' ? 'shotgun' : 'smg',
+    maskOn: true,
+    suitTint: id === 'guardTwo' ? 0x141418 : 0x0c0c10,
+    accent: 0xd4af37,
+  };
+}
+
+export function defaultGraphics(): GraphicsSettings {
+  return {
+    preset: 'auto',
+    shadows: true,
+    bloom: true,
+    rain: true,
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 1.75),
+    shadowMapSize: 2048,
+    particleScale: 1,
+  };
+}
+
+export function defaultControls(): ControlSettings {
+  return {
+    lookSensitivity: 1,
+    aimSensitivity: 0.72,
+    invertY: false,
+    deadzone: 0.18,
+    vibration: true,
+    keyboard: { ...DEFAULT_KEYBOARD },
+    gamepad: { ...DEFAULT_GAMEPAD },
+  };
+}
+
+export function defaultAudio(): AudioSettings {
+  return { master: 0.85, sfx: 0.9, music: 0.55, voice: 0.8 };
+}
+
+export function defaultSave(): SaveData {
+  return {
+    version: 1,
+    campaignUnlocked: 1,
+    campaignCompleted: [],
+    scores: {},
+    achievements: [],
+    selectedCharacter: 'guardOne',
+    loadouts: {
+      guardOne: defaultLoadout('guardOne'),
+      guardTwo: defaultLoadout('guardTwo'),
+    },
+    unlockedCosmetics: ['default'],
+    upgrades: { health: 0, armor: 0, ammo: 0 },
+    graphics: defaultGraphics(),
+    controls: defaultControls(),
+    audio: defaultAudio(),
+    weather: 'rain',
+    timeOfDay: 0.84,
+    lastMode: 'campaign',
+  };
+}
+
+export function loadSave(): SaveData {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return defaultSave();
+    const parsed = JSON.parse(raw) as Partial<SaveData>;
+    const base = defaultSave();
+    return {
+      ...base,
+      ...parsed,
+      loadouts: {
+        guardOne: { ...base.loadouts.guardOne, ...parsed.loadouts?.guardOne },
+        guardTwo: { ...base.loadouts.guardTwo, ...parsed.loadouts?.guardTwo },
+      },
+      graphics: { ...base.graphics, ...parsed.graphics },
+      controls: {
+        ...base.controls,
+        ...parsed.controls,
+        keyboard: { ...base.controls.keyboard, ...parsed.controls?.keyboard },
+        gamepad: { ...base.controls.gamepad, ...parsed.controls?.gamepad },
+      },
+      audio: { ...base.audio, ...parsed.audio },
+      upgrades: { ...base.upgrades, ...parsed.upgrades },
+      scores: { ...base.scores, ...parsed.scores },
+      campaignCompleted: parsed.campaignCompleted ?? [],
+      achievements: parsed.achievements ?? [],
+      unlockedCosmetics: parsed.unlockedCosmetics ?? ['default'],
+    };
+  } catch {
+    return defaultSave();
+  }
+}
+
+export function writeSave(data: SaveData): void {
+  localStorage.setItem(KEY, JSON.stringify(data));
+}
+
+export function unlockAchievement(data: SaveData, id: string): boolean {
+  if (data.achievements.includes(id)) return false;
+  data.achievements.push(id);
+  writeSave(data);
+  return true;
+}

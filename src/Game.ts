@@ -1,0 +1,1146 @@
+import * as THREE from 'three';
+import { AudioEngine } from './core/AudioEngine';
+import { InputManager, type PlayerInput } from './core/Input';
+import { loadSave, unlockAchievement, writeSave } from './core/Save';
+import {
+  MISSIONS,
+  WEAPON_ORDER,
+  WEAPONS,
+  type AnimState,
+  type CharacterId,
+  type EnemyKind,
+  type GameMode,
+  type GameScreen,
+  type MissionDef,
+  type SaveData,
+  type WeaponId,
+} from './core/types';
+import { FollowCamera } from './camera/FollowCamera';
+import { animateHumanoid, attachWeapon, createHumanoid, createWeaponMesh, setMask, type HumanoidRig } from './characters/Humanoid';
+import { EffectsPool } from './combat/Effects';
+import { MaterialLibrary } from './gfx/Materials';
+import { PostFX } from './gfx/PostFX';
+import { TextureLibrary } from './gfx/Textures';
+import { UI } from './ui/UI';
+import { ArmoredVehicle } from './vehicle/Vehicle';
+import { AmbientLife } from './world/Ambient';
+import { WeatherSystem } from './world/Weather';
+import { WorldBuilder, groundHeight, resolveCollisions, type WorldData } from './world/World';
+
+interface WeaponState {
+  id: WeaponId;
+  mag: number;
+  reserve: number;
+  cooldown: number;
+  reloading: number;
+}
+
+interface Actor {
+  index: number;
+  character: CharacterId;
+  rig: HumanoidRig;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  yaw: number;
+  health: number;
+  armor: number;
+  downed: boolean;
+  revive: number;
+  crouch: boolean;
+  aiming: boolean;
+  sprint: boolean;
+  inVehicle: boolean;
+  grounded: boolean;
+  anim: AnimState;
+  animTime: number;
+  ability: number;
+  abilityActive: number;
+  weapons: WeaponState[];
+  slot: number;
+  fireHeld: boolean;
+  hitFlash: number;
+  footTimer: number;
+}
+
+interface Enemy {
+  kind: EnemyKind;
+  rig: HumanoidRig;
+  pos: THREE.Vector3;
+  health: number;
+  yaw: number;
+  fireCd: number;
+  state: 'seek' | 'cover' | 'attack' | 'dead';
+  cover: THREE.Vector3;
+  alive: boolean;
+}
+
+export class Game {
+  canvas: HTMLCanvasElement;
+  renderer: THREE.WebGLRenderer;
+  scene = new THREE.Scene();
+  save: SaveData;
+  input: InputManager;
+  audio: AudioEngine;
+  ui: UI;
+  tex: TextureLibrary;
+  mats: MaterialLibrary;
+  world: WorldData;
+  weather: WeatherSystem;
+  ambient: AmbientLife;
+  effects: EffectsPool;
+  vehicle: ArmoredVehicle;
+  cameras: FollowCamera[] = [];
+  post: PostFX[] = [];
+  players: Actor[] = [];
+  partner: Actor | null = null;
+  enemies: Enemy[] = [];
+  screen: GameScreen = 'title';
+  mode: GameMode = 'campaign';
+  mission: MissionDef | null = null;
+  freeRoam = false;
+  paused = false;
+  fps = 60;
+  frameMs = 16;
+  fpsAccum = 0;
+  fpsFrames = 0;
+  score = 0;
+  missionTimer = 0;
+  wave = 0;
+  rescued = 0;
+  goldRecovered = 0;
+  nodes = 0;
+  crates = 0;
+  patrolDone = false;
+  extractHold = 0;
+  vaultOpen = false;
+  vaultAngle = 0;
+  hitMarker = 0;
+  autoQuality = 0.55;
+  envMap: THREE.Texture | null = null;
+  pmrem: THREE.PMREMGenerator;
+  lastTime = 0;
+  lastFrame = performance.now();
+  playerLight!: THREE.PointLight;
+  settingsFromPause = false;
+  appliedQualityKey = '';
+
+  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
+    this.canvas = canvas;
+    this.save = loadSave();
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      alpha: false,
+    });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.32;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+
+    this.tex = new TextureLibrary();
+    this.mats = new MaterialLibrary(this.tex);
+    this.pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.buildEnvironment();
+
+    const builder = new WorldBuilder(this.mats, this.tex);
+    this.world = builder.build();
+    this.scene.add(this.world.group);
+
+    this.weather = new WeatherSystem(this.scene, this.save.graphics.particleScale);
+    this.weather.timeOfDay = this.save.timeOfDay;
+    this.weather.setWeather(this.save.weather);
+    this.ambient = new AmbientLife(this.mats);
+    this.scene.add(this.ambient.group);
+    this.effects = new EffectsPool(this.scene);
+    this.vehicle = new ArmoredVehicle(this.mats, this.world.vehicleSpawn);
+    this.scene.add(this.vehicle.group);
+    this.playerLight = new THREE.PointLight(0xffe2b8, 16, 16, 2);
+    this.scene.add(this.playerLight);
+
+    this.input = new InputManager(canvas, this.save.controls);
+    this.audio = new AudioEngine(this.save.audio);
+    this.ui = new UI(uiRoot, this.save, {
+      onNewCampaign: () => this.beginSelect('campaign', true),
+      onContinue: () => this.beginSelect('campaign', false),
+      onCoop: () => this.beginSelect('coop', false),
+      onFreeRoam: () => this.startFreeRoam(),
+      onSettings: () => this.openSettings(),
+      onSelectCharacter: (id) => {
+        this.save.selectedCharacter = id;
+        writeSave(this.save);
+        this.ui.refreshLists();
+      },
+      onStartMission: (id) => this.startMission(id),
+      onResume: () => this.resume(),
+      onQuitToTitle: () => this.toTitle(),
+      onSaveSettings: () => this.applySettings(),
+      onArmoryChange: () => writeSave(this.save),
+      onSettingsBack: () => this.closeSettings(),
+    });
+
+    this.cameras = [new FollowCamera(window.innerWidth / window.innerHeight), new FollowCamera(window.innerWidth / window.innerHeight)];
+    this.post = [
+      new PostFX(this.renderer, this.scene, this.cameras[0].camera, window.innerWidth, window.innerHeight),
+      new PostFX(this.renderer, this.scene, this.cameras[1].camera, window.innerWidth, window.innerHeight),
+    ];
+    this.applyGraphics();
+    this.ui.show('title');
+    window.addEventListener('resize', this.onResize);
+    canvas.addEventListener('click', () => {
+      void this.audio.unlock();
+      if (this.screen === 'playing') this.input.requestLock();
+    });
+    this.renderer.setAnimationLoop(() => this.frame());
+  }
+
+  private buildEnvironment(): void {
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x1a2230);
+    const hemi = new THREE.HemisphereLight(0xbcd4ee, 0x2a2014, 1);
+    envScene.add(hemi);
+    const rt = this.pmrem.fromScene(envScene, 0.04);
+    this.envMap = rt.texture;
+    this.scene.environment = this.envMap;
+  }
+
+  private beginSelect(mode: GameMode, reset: boolean): void {
+    void this.audio.unlock();
+    this.audio.ui();
+    this.mode = mode;
+    this.save.lastMode = mode;
+    if (reset) {
+      this.save.campaignUnlocked = 1;
+      this.save.campaignCompleted = [];
+    }
+    writeSave(this.save);
+    this.screen = 'character';
+    this.ui.refreshLists();
+    this.ui.show('character');
+  }
+
+  private startFreeRoam(): void {
+    void this.audio.unlock();
+    this.freeRoam = true;
+    this.mission = null;
+    this.mode = 'campaign';
+    this.spawnSession({ x: 0, y: 0, z: 8 }, { x: 3, y: 0, z: 9 });
+    this.screen = 'playing';
+    this.ui.show('playing');
+    this.input.requestLock();
+  }
+
+  private startMission(id: number): void {
+    const def = MISSIONS.find((m) => m.id === id);
+    if (!def) return;
+    void this.audio.unlock();
+    this.freeRoam = false;
+    this.mission = def;
+    this.weather.setWeather(def.weather);
+    this.weather.timeOfDay = def.timeOfDay;
+    this.spawnSession(def.spawn, def.partnerSpawn);
+    this.missionTimer = def.timeLimit;
+    this.wave = 0;
+    this.score = 0;
+    this.rescued = 0;
+    this.goldRecovered = 0;
+    this.nodes = 0;
+    this.crates = 0;
+    this.patrolDone = false;
+    this.extractHold = 0;
+    this.resetInteractables();
+    this.spawnWave();
+    this.screen = 'playing';
+    this.ui.show('playing');
+    this.ui.toast(def.title);
+    this.audio.alarm();
+    this.input.requestLock();
+  }
+
+  private spawnSession(spawn: { x: number; y: number; z: number }, partner: { x: number; y: number; z: number }): void {
+    this.clearActors();
+    const p1Char = this.save.selectedCharacter;
+    const p2Char: CharacterId = p1Char === 'guardOne' ? 'guardTwo' : 'guardOne';
+    this.players = [this.makeActor(0, p1Char, spawn)];
+    if (this.mode === 'coop') this.players.push(this.makeActor(1, p2Char, partner));
+    else this.partner = this.makeActor(1, p2Char, partner);
+    this.vehicle.position.copy(this.world.vehicleSpawn);
+    this.vehicle.speed = 0;
+    this.vehicle.occupied = false;
+    this.vehicle.sync();
+    this.cameras[0].yaw = 0;
+    this.cameras[1].yaw = 0;
+  }
+
+  private makeActor(index: number, character: CharacterId, spawn: { x: number; y: number; z: number }): Actor {
+    const load = this.save.loadouts[character];
+    const rig = createHumanoid(character, this.mats, { maskOn: load.maskOn });
+    this.scene.add(rig.root);
+    const primary = this.makeWeapon(load.primary);
+    const secondary = this.makeWeapon(load.secondary);
+    const extras = WEAPON_ORDER.filter((w) => w !== load.primary && w !== load.secondary).map((w) => this.makeWeapon(w));
+    const actor: Actor = {
+      index,
+      character,
+      rig,
+      pos: new THREE.Vector3(spawn.x, spawn.y, spawn.z),
+      vel: new THREE.Vector3(),
+      yaw: 0,
+      health: 100 + this.save.upgrades.health * 10,
+      armor: 40 + this.save.upgrades.armor * 8,
+      downed: false,
+      revive: 0,
+      crouch: false,
+      aiming: false,
+      sprint: false,
+      inVehicle: false,
+      grounded: true,
+      anim: 'idle',
+      animTime: 0,
+      ability: 1,
+      abilityActive: 0,
+      weapons: [primary, secondary, ...extras],
+      slot: 0,
+      fireHeld: false,
+      hitFlash: 0,
+      footTimer: 0,
+    };
+    attachWeapon(rig, createWeaponMesh(actor.weapons[0].id, this.mats));
+    this.syncActor(actor);
+    return actor;
+  }
+
+  private makeWeapon(id: WeaponId): WeaponState {
+    const def = WEAPONS[id];
+    return { id, mag: def.magSize, reserve: def.reserve + this.save.upgrades.ammo * 20, cooldown: 0, reloading: 0 };
+  }
+
+  private clearActors(): void {
+    for (const p of this.players) this.scene.remove(p.rig.root);
+    if (this.partner) this.scene.remove(this.partner.rig.root);
+    for (const e of this.enemies) this.scene.remove(e.rig.root);
+    this.players = [];
+    this.partner = null;
+    this.enemies = [];
+  }
+
+  private resetInteractables(): void {
+    for (const it of this.world.interactables) it.used = false;
+  }
+
+  private spawnWave(): void {
+    if (!this.mission) return;
+    this.wave += 1;
+    const count = Math.min(8, 3 + this.wave + Math.floor(this.mission.id / 3));
+    const kinds: EnemyKind[] = ['assault', 'assault', 'sniper', 'heavy', 'breacher', 'hacker'];
+    for (let i = 0; i < count; i++) {
+      const kind = this.mission.id === 10 && i === 0 && this.wave === this.mission.waves ? 'boss' : kinds[(i + this.wave) % kinds.length];
+      this.spawnEnemy(kind, i);
+    }
+  }
+
+  private spawnEnemy(kind: EnemyKind, i: number): void {
+    const origin = this.mission?.defendPoint ?? this.mission?.spawn ?? { x: 0, y: 0, z: 0 };
+    const ang = (i / 8) * Math.PI * 2 + this.wave;
+    const radius = 10 + (i % 4) * 2;
+    const pos = new THREE.Vector3(origin.x + Math.cos(ang) * radius, origin.y, origin.z + Math.sin(ang) * radius);
+    pos.y = groundHeight(pos.x, pos.z, origin.y);
+    const rig = createHumanoid('enemy', this.mats);
+    this.scene.add(rig.root);
+    attachWeapon(rig, createWeaponMesh(kind === 'sniper' ? 'marksman' : kind === 'heavy' || kind === 'boss' ? 'goldAK' : 'smg', this.mats));
+    const hp = kind === 'boss' ? 420 : kind === 'heavy' ? 160 : kind === 'breacher' ? 130 : kind === 'sniper' ? 70 : 90;
+    this.enemies.push({
+      kind,
+      rig,
+      pos,
+      health: hp,
+      yaw: 0,
+      fireCd: 0.6 + Math.random(),
+      state: 'seek',
+      cover: pos.clone(),
+      alive: true,
+    });
+  }
+
+  private openSettings(): void {
+    this.audio.ui();
+    this.settingsFromPause = this.players.length > 0 && (this.screen === 'playing' || this.screen === 'paused' || this.settingsFromPause);
+    this.screen = 'settings';
+    this.ui.show('settings');
+    this.input.exitLock();
+  }
+
+  private closeSettings(): void {
+    if (this.settingsFromPause && this.players.length > 0) {
+      this.screen = 'paused';
+      this.ui.show('pause');
+      return;
+    }
+    this.screen = 'title';
+    this.ui.show('title');
+  }
+
+  private applySettings(): void {
+    this.ui.readSettings();
+    this.input.settings = this.save.controls;
+    this.audio.settings = this.save.audio;
+    this.audio.applyVolumes();
+    this.weather.setWeather(this.save.weather);
+    this.weather.timeOfDay = this.save.timeOfDay;
+    this.applyGraphics();
+    writeSave(this.save);
+  }
+
+  private applyGraphics(): void {
+    const preset = this.save.graphics.preset;
+    let pixel = 1.5;
+    let shadows = true;
+    let bloom = true;
+    let shadowSize = 2048;
+    if (preset === 'ultra') {
+      pixel = Math.min(window.devicePixelRatio, 2);
+      shadowSize = 2048;
+    } else if (preset === 'high') {
+      pixel = Math.min(window.devicePixelRatio, 1.5);
+      shadowSize = 1024;
+    } else if (preset === 'medium') {
+      pixel = 1;
+      shadowSize = 512;
+      bloom = false;
+    } else {
+      pixel = this.autoQuality > 0.7 ? 1.5 : 1;
+      bloom = this.autoQuality > 0.5;
+      shadowSize = this.autoQuality > 0.7 ? 1024 : 512;
+      shadows = this.autoQuality > 0.45;
+    }
+    const key = `${preset}:${pixel}:${shadowSize}:${bloom}:${this.autoQuality.toFixed(2)}`;
+    if (key === this.appliedQualityKey) return;
+    this.appliedQualityKey = key;
+    this.renderer.setPixelRatio(pixel);
+    this.renderer.shadowMap.enabled = shadows;
+    this.weather.setShadowSize(shadowSize);
+    this.weather.sun.castShadow = shadows;
+    for (const p of this.post) p.enabled = bloom;
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+
+  private resume(): void {
+    this.screen = 'playing';
+    this.paused = false;
+    this.ui.show('playing');
+    this.input.requestLock();
+  }
+
+  private toTitle(): void {
+    this.clearActors();
+    this.screen = 'title';
+    this.paused = false;
+    this.settingsFromPause = false;
+    this.mission = null;
+    this.ui.show('title');
+    this.input.exitLock();
+    writeSave(this.save);
+  }
+
+  private frame(): void {
+    const now = performance.now();
+    const elapsed = Math.min(1, (now - this.lastFrame) / 1000);
+    this.lastFrame = now;
+    const dt = Math.min(0.1, elapsed);
+    this.frameMs = elapsed * 1000;
+    this.fpsAccum += elapsed;
+    this.fpsFrames += 1;
+    if (this.fpsAccum >= 0.5) {
+      this.fps = this.fpsFrames / this.fpsAccum;
+      this.fpsAccum = 0;
+      this.fpsFrames = 0;
+      if (this.save.graphics.preset === 'auto') {
+        const prev = this.autoQuality;
+        if (this.fps < 42) this.autoQuality = Math.max(0.35, this.autoQuality - 0.08);
+        if (this.fps > 56) this.autoQuality = Math.min(1, this.autoQuality + 0.04);
+        if (Math.abs(this.autoQuality - prev) > 0.05) this.applyGraphics();
+      }
+    }
+
+    const focus = this.players[0]?.pos ?? new THREE.Vector3(0, 0, 0);
+    this.weather.update(dt, focus, this.save.graphics.rain, () => this.audio.thunder());
+    this.ambient.update(dt);
+    this.effects.update(dt);
+    this.audio.update(dt);
+    this.audio.setCombat(this.enemies.some((e) => e.alive) ? 0.8 : 0.1);
+    const rotor = this.world.helicopter.getObjectByName('rotor');
+    if (rotor) rotor.rotation.y += dt * 8;
+    this.animateVault(dt);
+    this.vehicle.setHeadlights(this.weather.timeOfDay > 0.75 || this.weather.timeOfDay < 0.25);
+
+    if (this.players[0]) {
+      this.playerLight.position.set(this.players[0].pos.x, this.players[0].pos.y + 2.4, this.players[0].pos.z);
+    }
+    if (this.screen === 'playing') this.updatePlay(dt, elapsed);
+    else if (!(this.players.length > 0 && (this.screen === 'paused' || this.screen === 'settings'))) this.updateMenuCamera(dt);
+
+    this.render();
+    this.input.endFrame();
+  }
+
+  private updateMenuCamera(dt: number): void {
+    this.lastTime += dt;
+    const cam = this.cameras[0].camera;
+    const t = this.lastTime * 0.12;
+    cam.position.set(Math.sin(t) * 28, 10, 18 + Math.cos(t) * 10);
+    cam.lookAt(0, 8, -30);
+    cam.aspect = window.innerWidth / window.innerHeight;
+    cam.updateProjectionMatrix();
+  }
+
+  private updatePlay(dt: number, elapsed = dt): void {
+    const coop = this.mode === 'coop';
+    const inputs = this.players.map((p) => this.input.sample(p.index, coop));
+    if (inputs.some((i) => i.pause)) {
+      this.screen = 'paused';
+      this.ui.show('pause');
+      this.input.exitLock();
+      return;
+    }
+
+    for (let i = 0; i < this.players.length; i++) this.updatePlayer(this.players[i], inputs[i], this.cameras[i], dt);
+    if (this.partner) this.updatePartner(this.partner, dt);
+    this.updateEnemies(dt);
+    this.updateVehicle(inputs[0], dt);
+    this.updateMission(elapsed);
+    this.updateHud();
+  }
+
+  private updatePlayer(actor: Actor, input: PlayerInput, cam: FollowCamera, dt: number): void {
+    actor.animTime += dt;
+    actor.hitFlash = Math.max(0, actor.hitFlash - dt);
+    actor.ability = Math.min(1, actor.ability + dt * 0.08);
+    actor.abilityActive = Math.max(0, actor.abilityActive - dt);
+    const weapon = actor.weapons[actor.slot];
+    weapon.cooldown = Math.max(0, weapon.cooldown - dt);
+    if (weapon.reloading > 0) {
+      weapon.reloading -= dt;
+      actor.anim = 'reload';
+      if (weapon.reloading <= 0) this.finishReload(weapon);
+    }
+
+    if (actor.downed) {
+      actor.anim = 'downed';
+      actor.revive += dt * 0.08;
+      this.tryRevive(actor, dt);
+      this.syncActor(actor);
+      cam.update(dt, actor.pos, input.lookX, input.lookY, false, this.world.colliders, 1.2);
+      return;
+    }
+
+    if (input.vehicle) this.toggleVehicle(actor);
+    if (actor.inVehicle) {
+      actor.anim = 'drive';
+      actor.pos.copy(this.vehicle.position);
+      actor.rig.root.visible = false;
+      cam.update(dt, this.vehicle.position, input.lookX, input.lookY, false, this.world.colliders, 1.8);
+      return;
+    }
+    actor.rig.root.visible = true;
+
+    if (input.shoulder) cam.swapShoulder();
+    if (input.wheel) {
+      const pick = this.wheelPick(input);
+      if (pick >= 0) this.switchWeapon(actor, pick);
+    } else if (input.weaponSlot) this.switchWeapon(actor, input.weaponSlot - 1);
+    else if (input.switchWeapon || input.scroll) this.switchWeapon(actor, (actor.slot + (input.scroll || 1) + actor.weapons.length) % actor.weapons.length);
+
+    if (input.ability) this.activateAbility(actor);
+    if (input.reload) this.startReload(actor);
+    if (input.crouch) actor.crouch = !actor.crouch;
+    actor.aiming = input.aim;
+    actor.sprint = input.sprint && !actor.crouch && !actor.aiming;
+
+    const speed = actor.sprint ? 8.4 : actor.crouch ? 2.4 : actor.aiming ? 3.2 : 5.1;
+    const focusMul = actor.character === 'guardOne' && actor.abilityActive > 0 ? 1.15 : 1;
+    const forward = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
+    const right = new THREE.Vector3(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
+    const wish = new THREE.Vector3();
+    wish.addScaledVector(forward, -input.moveY);
+    wish.addScaledVector(right, input.moveX);
+    if (wish.lengthSq() > 1) wish.normalize();
+    actor.vel.x = wish.x * speed * focusMul;
+    actor.vel.z = wish.z * speed * focusMul;
+    if (wish.lengthSq() > 0.01) actor.yaw = Math.atan2(wish.x, wish.z);
+
+    if (input.jump && actor.grounded) {
+      actor.vel.y = 7.2;
+      actor.grounded = false;
+    }
+    actor.vel.y -= 18 * dt;
+    actor.pos.addScaledVector(actor.vel, dt);
+    const height = actor.crouch ? 1.2 : 1.75;
+    resolveCollisions(actor.pos, 0.38, height, this.world.colliders);
+    const gy = groundHeight(actor.pos.x, actor.pos.z, actor.pos.y);
+    if (actor.pos.y <= gy) {
+      actor.pos.y = gy;
+      actor.vel.y = 0;
+      actor.grounded = true;
+    } else actor.grounded = false;
+
+    if (actor.pos.y < gy + 0.4 && this.nearMantle(actor)) actor.anim = 'climb';
+    else if (!actor.grounded) actor.anim = 'jump';
+    else if (weapon.reloading > 0) actor.anim = 'reload';
+    else if (input.fire) actor.anim = 'fire';
+    else if (actor.aiming) actor.anim = 'aim';
+    else if (actor.crouch) actor.anim = 'crouch';
+    else if (actor.sprint && wish.lengthSq() > 0.1) actor.anim = 'sprint';
+    else if (wish.lengthSq() > 0.1) actor.anim = 'walk';
+    else actor.anim = 'idle';
+
+    if (wish.lengthSq() > 0.1 && actor.grounded) {
+      actor.footTimer -= dt;
+      if (actor.footTimer <= 0) {
+        this.audio.footstep(actor.sprint);
+        actor.footTimer = actor.sprint ? 0.28 : 0.42;
+      }
+    }
+
+    if (input.melee) this.melee(actor);
+    if (!input.fire) actor.fireHeld = false;
+    if (input.fire && weapon.reloading <= 0) this.tryFire(actor, cam);
+    if (input.interact) this.tryInteract(actor);
+
+    this.syncActor(actor);
+    cam.update(dt, actor.pos, input.lookX * (actor.aiming ? this.save.controls.aimSensitivity : 1), input.lookY, actor.aiming, this.world.colliders, height);
+  }
+
+  private wheelPick(input: PlayerInput): number {
+    if (Math.abs(input.moveX) + Math.abs(input.moveY) < 0.4 && !input.fire) return -1;
+    const ang = Math.atan2(input.moveX, -input.moveY);
+    const idx = Math.round(((ang + Math.PI) / (Math.PI * 2)) * 5) % 5;
+    return idx;
+  }
+
+  private switchWeapon(actor: Actor, slot: number): void {
+    actor.slot = THREE.MathUtils.clamp(slot, 0, actor.weapons.length - 1);
+    attachWeapon(actor.rig, createWeaponMesh(actor.weapons[actor.slot].id, this.mats));
+  }
+
+  private startReload(actor: Actor): void {
+    const w = actor.weapons[actor.slot];
+    const def = WEAPONS[w.id];
+    if (w.reloading > 0 || w.mag >= def.magSize || w.reserve <= 0) return;
+    w.reloading = def.reloadTime;
+    this.audio.reload();
+  }
+
+  private finishReload(w: WeaponState): void {
+    const def = WEAPONS[w.id];
+    const need = def.magSize - w.mag;
+    const take = Math.min(need, w.reserve);
+    w.mag += take;
+    w.reserve -= take;
+  }
+
+  private tryFire(actor: Actor, cam: FollowCamera): void {
+    const w = actor.weapons[actor.slot];
+    const def = WEAPONS[w.id];
+    if (w.cooldown > 0 || w.mag <= 0) {
+      if (w.mag <= 0) this.startReload(actor);
+      return;
+    }
+    if (!def.automatic && actor.fireHeld) return;
+    actor.fireHeld = true;
+    w.mag -= 1;
+    w.cooldown = 1 / def.fireRate;
+    const spread = actor.aiming ? def.adsSpread : def.spread;
+    const focus = actor.character === 'guardOne' && actor.abilityActive > 0 ? 0.45 : 1;
+    const origin = cam.camera.position.clone();
+    const dir = cam.aimDirection();
+    this.audio.gunshot(def.damage > 40 || def.pellets > 1);
+    this.input.rumble(actor.index, 0.25, 0.5, 60);
+    cam.addRecoil(def.recoil);
+    const muzzle = actor.pos.clone().add(new THREE.Vector3(0, actor.crouch ? 1.1 : 1.45, 0));
+    this.effects.muzzle(muzzle);
+
+    for (let p = 0; p < def.pellets; p++) {
+      const shot = dir.clone();
+      shot.x += (Math.random() - 0.5) * spread * focus;
+      shot.y += (Math.random() - 0.5) * spread * focus;
+      shot.z += (Math.random() - 0.5) * spread * focus;
+      shot.normalize();
+      this.hitscan(origin, shot, def.range, def.damage, actor);
+    }
+  }
+
+  private hitscan(origin: THREE.Vector3, dir: THREE.Vector3, range: number, damage: number, source: Actor | null): void {
+    let best = range;
+    let hitEnemy: Enemy | null = null;
+    let hitActor: Actor | null = null;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const t = this.raySphere(origin, dir, e.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), 0.55);
+      if (t !== null && t < best) {
+        best = t;
+        hitEnemy = e;
+        hitActor = null;
+      }
+    }
+    const victims = [...this.players, ...(this.partner ? [this.partner] : [])];
+    if (!source) {
+      for (const a of victims) {
+        const t = this.raySphere(origin, dir, a.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), 0.5);
+        if (t !== null && t < best) {
+          best = t;
+          hitActor = a;
+          hitEnemy = null;
+        }
+      }
+    }
+    const end = origin.clone().addScaledVector(dir, best);
+    this.effects.tracer(origin, end);
+    if (hitEnemy) {
+      const bonus = source?.character === 'guardTwo' && source.abilityActive > 0 ? 1.35 : 1;
+      hitEnemy.health -= damage * bonus;
+      this.hitMarker = 0.12;
+      this.audio.hit();
+      this.effects.impact(end, dir.clone().negate());
+      if (hitEnemy.health <= 0) this.killEnemy(hitEnemy);
+    } else if (hitActor) {
+      this.damageActor(hitActor, damage * 0.55);
+      this.effects.impact(end, dir.clone().negate());
+    } else if (best < range) {
+      this.effects.impact(end, new THREE.Vector3(0, 1, 0));
+    }
+  }
+
+  private raySphere(origin: THREE.Vector3, dir: THREE.Vector3, center: THREE.Vector3, radius: number): number | null {
+    const oc = origin.clone().sub(center);
+    const b = oc.dot(dir);
+    const c = oc.dot(oc) - radius * radius;
+    const disc = b * b - c;
+    if (disc < 0) return null;
+    const t = -b - Math.sqrt(disc);
+    return t > 0 ? t : null;
+  }
+
+  private killEnemy(enemy: Enemy): void {
+    enemy.alive = false;
+    enemy.state = 'dead';
+    enemy.rig.root.visible = false;
+    this.score += enemy.kind === 'boss' ? 500 : 100;
+  }
+
+  private damageActor(actor: Actor, amount: number): void {
+    if (actor.downed) return;
+    const shield = actor.character === 'guardTwo' && actor.abilityActive > 0 ? 0.35 : 1;
+    let dmg = amount * shield;
+    if (actor.armor > 0) {
+      const absorb = Math.min(actor.armor, dmg * 0.6);
+      actor.armor -= absorb;
+      dmg -= absorb;
+    }
+    actor.health -= dmg;
+    actor.hitFlash = 0.2;
+    actor.anim = 'hit';
+    this.input.rumble(actor.index, 0.6, 0.3, 120);
+    if (actor.health <= 0) {
+      actor.health = 0;
+      actor.downed = true;
+      actor.revive = 0;
+    }
+  }
+
+  private melee(actor: Actor): void {
+    actor.anim = 'melee';
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      if (e.pos.distanceTo(actor.pos) < 2.1) {
+        e.health -= 45;
+        if (e.health <= 0) this.killEnemy(e);
+      }
+    }
+  }
+
+  private activateAbility(actor: Actor): void {
+    if (actor.ability < 1) return;
+    actor.ability = 0;
+    if (actor.character === 'guardOne') {
+      actor.abilityActive = 3.2;
+      const dash = new THREE.Vector3(-Math.sin(actor.yaw), 0, -Math.cos(actor.yaw));
+      actor.pos.addScaledVector(dash, 4.5);
+    } else {
+      actor.abilityActive = 4.5;
+    }
+    this.ui.toast(actor.character === 'guardOne' ? 'Precision Focus / Tactical Dash' : 'Ballistic Shield / Heavy Suppression');
+  }
+
+  private tryInteract(actor: Actor): void {
+    let best = null as (typeof this.world.interactables)[0] | null;
+    let bestD = 999;
+    for (const it of this.world.interactables) {
+      const d = Math.hypot(actor.pos.x - it.x, actor.pos.z - it.z) + Math.abs(actor.pos.y - it.y) * 0.6;
+      if (d < it.radius && d < bestD) {
+        best = it;
+        bestD = d;
+      }
+    }
+    if (!best) {
+      if (actor.pos.distanceTo(this.vehicle.position) < 3.2) this.toggleVehicle(actor);
+      return;
+    }
+    if (best.kind === 'elevator') {
+      const floors = [0, 6, 12, 18, 42, -10];
+      const idx = floors.findIndex((f) => Math.abs(actor.pos.y - f) < 1.2);
+      const next = floors[(Math.max(0, idx) + 1) % floors.length];
+      actor.pos.set(13.2, next === -10 ? -10 : next, next === -10 ? -30 : -46);
+      this.ui.toast(next === -10 ? 'Vault Level' : `Floor ${next}`);
+    } else if (best.id === 'stairs-vault') {
+      actor.pos.set(0, -10, -28);
+    } else if (best.id === 'stairs-up') {
+      actor.pos.set(0, 0, -50);
+    } else if (best.kind === 'vault') {
+      this.vaultOpen = !this.vaultOpen;
+    } else if (best.kind === 'civilian' || best.kind === 'vip') {
+      if (!best.used) {
+        best.used = true;
+        this.rescued += 1;
+        this.score += 150;
+        this.ui.toast('Civilian secured');
+      }
+    } else if (best.kind === 'gold' || best.kind === 'crate') {
+      if (!best.used) {
+        best.used = true;
+        if (best.kind === 'gold') this.goldRecovered += 1;
+        else this.crates += 1;
+        this.score += 120;
+        this.ui.toast(best.label);
+      }
+    } else if (best.kind === 'terminal') {
+      if (!best.used) {
+        best.used = true;
+        this.nodes += 1;
+        this.score += 80;
+        this.ui.toast('System restored');
+      }
+    } else if (best.kind === 'extract') {
+      this.patrolDone = true;
+    }
+  }
+
+  private toggleVehicle(actor: Actor): void {
+    if (actor.inVehicle) {
+      actor.inVehicle = false;
+      this.vehicle.occupied = false;
+      actor.pos.set(this.vehicle.position.x + 2.2, 0, this.vehicle.position.z);
+      actor.rig.root.visible = true;
+      return;
+    }
+    if (actor.pos.distanceTo(this.vehicle.position) < 3.4 && !this.vehicle.occupied) {
+      actor.inVehicle = true;
+      this.vehicle.occupied = true;
+    }
+  }
+
+  private updateVehicle(input: PlayerInput, dt: number): void {
+    if (!this.vehicle.occupied) return;
+    const throttle = -input.moveY;
+    const steer = input.moveX;
+    this.vehicle.update(dt, throttle, steer, input.crouch, this.world.colliders);
+    this.audio.engine(Math.abs(this.vehicle.speed) / 20);
+    if (this.mission?.vehiclePatrol && this.vehicle.position.distanceTo(new THREE.Vector3(0, 2.2, 104)) < 12) {
+      this.patrolDone = true;
+    }
+  }
+
+  private updatePartner(partner: Actor, dt: number): void {
+    const player = this.players[0];
+    if (!player) return;
+    if (player.downed && partner.pos.distanceTo(player.pos) < 2.2) {
+      player.revive += dt * 0.45;
+      partner.anim = 'revive';
+      if (player.revive >= 1) {
+        player.downed = false;
+        player.health = 45;
+      }
+    } else {
+      const target = this.nearestEnemy(partner.pos) ?? player;
+      const dest = 'pos' in target ? target.pos : player.pos;
+      const to = dest.clone().sub(partner.pos);
+      to.y = 0;
+      const dist = to.length();
+      if (player.pos.distanceTo(partner.pos) > 7 && dist > 10) {
+        to.copy(player.pos).sub(partner.pos);
+        to.y = 0;
+      }
+      if (to.length() > 2.2) {
+        to.normalize();
+        partner.pos.addScaledVector(to, 4.4 * dt);
+        partner.yaw = Math.atan2(to.x, to.z);
+        partner.anim = 'walk';
+      } else partner.anim = 'aim';
+      partner.pos.y = groundHeight(partner.pos.x, partner.pos.z, partner.pos.y);
+      resolveCollisions(partner.pos, 0.38, 1.75, this.world.colliders);
+      const enemy = this.nearestEnemy(partner.pos);
+      if (enemy && partner.pos.distanceTo(enemy.pos) < 28) {
+        partner.anim = 'fire';
+        const origin = partner.pos.clone().add(new THREE.Vector3(0, 1.4, 0));
+        const dir = enemy.pos.clone().add(new THREE.Vector3(0, 1.1, 0)).sub(origin).normalize();
+        if (Math.random() < dt * 3.2) this.hitscan(origin, dir, 40, 16, partner);
+      }
+    }
+    partner.animTime += dt;
+    this.syncActor(partner);
+  }
+
+  private tryRevive(actor: Actor, dt: number): void {
+    const helpers = [...this.players, ...(this.partner ? [this.partner] : [])].filter((a) => a !== actor && !a.downed);
+    for (const h of helpers) {
+      if (h.pos.distanceTo(actor.pos) < 2.2) {
+        actor.revive += dt * 0.4;
+        if (actor.revive >= 1) {
+          actor.downed = false;
+          actor.health = 50;
+        }
+      }
+    }
+    if (actor.revive > 8) {
+      actor.downed = false;
+      actor.health = 40;
+      const spawn = this.mission?.spawn ?? { x: 0, y: 0, z: 8 };
+      actor.pos.set(spawn.x, spawn.y, spawn.z);
+    }
+  }
+
+  private nearestEnemy(from: THREE.Vector3): Enemy | null {
+    let best: Enemy | null = null;
+    let d = 999;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const dist = e.pos.distanceTo(from);
+      if (dist < d) {
+        d = dist;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  private updateEnemies(dt: number): void {
+    const targets = [...this.players, ...(this.partner ? [this.partner] : [])].filter((a) => !a.downed);
+    if (!targets.length) return;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      let target = targets[0];
+      let best = target.pos.distanceTo(e.pos);
+      for (const t of targets) {
+        const d = t.pos.distanceTo(e.pos);
+        if (d < best) {
+          best = d;
+          target = t;
+        }
+      }
+      const see = best < (e.kind === 'sniper' ? 55 : 32);
+      if (see) e.state = 'attack';
+      else e.state = 'seek';
+      const dest = e.state === 'attack' && best < 10 ? e.pos : target.pos;
+      const dir = dest.clone().sub(e.pos);
+      dir.y = 0;
+      if (dir.length() > 1.6) {
+        dir.normalize();
+        const spd = e.kind === 'heavy' || e.kind === 'boss' ? 2.6 : e.kind === 'sniper' ? 2.2 : 3.5;
+        e.pos.addScaledVector(dir, spd * dt);
+        e.yaw = Math.atan2(dir.x, dir.z);
+      }
+      e.pos.y = groundHeight(e.pos.x, e.pos.z, e.pos.y);
+      resolveCollisions(e.pos, 0.4, 1.75, this.world.colliders);
+      e.fireCd -= dt;
+      if (see && e.fireCd <= 0 && best < (e.kind === 'sniper' ? 60 : 28)) {
+        e.fireCd = e.kind === 'sniper' ? 1.8 : e.kind === 'boss' ? 0.35 : 0.7;
+        const origin = e.pos.clone().add(new THREE.Vector3(0, 1.4, 0));
+        const aim = target.pos.clone().add(new THREE.Vector3(0, 1.2, 0)).sub(origin).normalize();
+        aim.x += (Math.random() - 0.5) * 0.06;
+        aim.z += (Math.random() - 0.5) * 0.06;
+        const dmg = e.kind === 'boss' ? 16 : e.kind === 'sniper' ? 22 : e.kind === 'heavy' ? 12 : 9;
+        this.hitscan(origin, aim, 70, dmg, null);
+        this.audio.gunshot(e.kind === 'sniper' || e.kind === 'boss');
+      }
+      e.rig.root.position.copy(e.pos);
+      e.rig.root.rotation.y = e.yaw;
+      animateHumanoid(e.rig, see ? 'aim' : 'walk', performance.now() / 1000, 3, 0);
+    }
+  }
+
+  private updateMission(dt: number): void {
+    this.hitMarker = Math.max(0, this.hitMarker - dt);
+    if (this.freeRoam || !this.mission) return;
+    this.missionTimer -= dt;
+    const alive = this.enemies.filter((e) => e.alive).length;
+    if (alive === 0 && this.wave < this.mission.waves) this.spawnWave();
+
+    if (this.mission.id === 4 && this.rescued > 0) this.extractHold += dt;
+
+    const wavesDone = this.wave >= this.mission.waves && alive === 0;
+    const rescueOk = this.rescued >= this.mission.rescueCivilians;
+    const goldOk = this.goldRecovered >= this.mission.recoverGold;
+    const nodesOk = this.mission.id !== 3 && this.mission.id !== 7 ? true : this.nodes >= 3;
+    const cratesOk = this.mission.id !== 6 ? true : this.crates >= 3;
+    const patrolOk = !this.mission.vehiclePatrol || this.patrolDone;
+    const extractOk = this.mission.id !== 4 || this.extractHold >= 30;
+
+    if (wavesDone && rescueOk && goldOk && nodesOk && cratesOk && patrolOk && extractOk) this.completeMission();
+    if (this.missionTimer <= 0) this.failMission('The countdown expired.');
+    if (this.players.every((p) => p.downed) && (!this.partner || this.partner.downed)) this.failMission('The defense team is down.');
+  }
+
+  private completeMission(): void {
+    if (!this.mission) return;
+    const id = this.mission.id;
+    if (!this.save.campaignCompleted.includes(id)) this.save.campaignCompleted.push(id);
+    this.save.campaignUnlocked = Math.max(this.save.campaignUnlocked, Math.min(10, id + 1));
+    this.save.scores[this.mission.key] = Math.max(this.save.scores[this.mission.key] ?? 0, this.score + Math.floor(this.missionTimer));
+    unlockAchievement(this.save, `mission-${id}`);
+    if (this.save.campaignCompleted.length >= 10) unlockAchievement(this.save, 'vault-legend');
+    writeSave(this.save);
+    this.screen = 'missionComplete';
+    this.ui.setComplete(`${this.mission.title} secured. Score ${this.score}.`);
+    this.ui.show('complete');
+    this.input.exitLock();
+    this.mission = null;
+  }
+
+  private failMission(reason: string): void {
+    this.screen = 'missionFailed';
+    this.ui.setFailed(reason);
+    this.ui.show('failed');
+    this.input.exitLock();
+    this.mission = null;
+  }
+
+  private updateHud(): void {
+    const p = this.players[0];
+    if (!p) return;
+    const w = p.weapons[p.slot];
+    const prompt = this.currentPrompt(p);
+    this.ui.setWheel(this.input.sample(0, this.mode === 'coop').wheel, w.id);
+    this.ui.updateHud({
+      health: p.health,
+      armor: p.armor,
+      ability: p.ability * 100,
+      abilityName: p.character === 'guardOne' ? 'Precision Focus' : 'Shield Overdrive',
+      weapon: WEAPONS[w.id].name,
+      mag: w.mag,
+      reserve: w.reserve,
+      mission: this.freeRoam ? 'Free Roam — Rochester HQ' : this.mission?.title ?? 'Standby',
+      objective: this.currentObjective(),
+      timer: this.freeRoam ? 0 : Math.max(0, this.missionTimer),
+      prompt,
+      fps: this.fps,
+      frameMs: this.frameMs,
+      weather: this.weather.kind,
+      timeName: this.weather.timeName(),
+      hit: this.hitMarker > 0,
+      ads: p.aiming,
+      downed: p.downed,
+      score: this.score,
+      glyphs: this.input.glyphs(0),
+      coop: this.mode === 'coop',
+      p2: this.players[1]
+        ? {
+            health: this.players[1].health,
+            armor: this.players[1].armor,
+            weapon: WEAPONS[this.players[1].weapons[this.players[1].slot].id].name,
+            mag: this.players[1].weapons[this.players[1].slot].mag,
+            reserve: this.players[1].weapons[this.players[1].slot].reserve,
+            ability: this.players[1].ability * 100,
+          }
+        : undefined,
+    });
+    const name = this.ui.root.querySelector('#hud-name');
+    if (name) name.textContent = p.character === 'guardOne' ? 'Guard One' : 'Guard Two';
+  }
+
+  private currentObjective(): string {
+    if (this.freeRoam) return 'Explore HQ, vault, rooftop, streets, and the armored SUV.';
+    if (!this.mission) return '';
+    const alive = this.enemies.filter((e) => e.alive).length;
+    return `${this.mission.objectives[0]} · Wave ${this.wave}/${this.mission.waves} · Hostiles ${alive}`;
+  }
+
+  private currentPrompt(actor: Actor): string {
+    if (actor.inVehicle) return `${this.input.glyphs(actor.index).vehicle} Exit vehicle`;
+    if (actor.pos.distanceTo(this.vehicle.position) < 3.4) return `${this.input.glyphs(actor.index).vehicle} Enter armored SUV`;
+    for (const it of this.world.interactables) {
+      const d = Math.hypot(actor.pos.x - it.x, actor.pos.z - it.z);
+      if (d < it.radius && Math.abs(actor.pos.y - it.y) < 2.4 && !it.used) {
+        return `${this.input.glyphs(actor.index).interact} ${it.label}`;
+      }
+    }
+    if (actor.downed) return 'Downed — wait for revive';
+    return '';
+  }
+
+  private nearMantle(actor: Actor): boolean {
+    return this.world.covers.some((c) => Math.hypot(actor.pos.x - c.x, actor.pos.z - c.z) < 1.1);
+  }
+
+  private syncActor(actor: Actor): void {
+    actor.rig.root.position.copy(actor.pos);
+    actor.rig.root.rotation.y = actor.yaw;
+    setMask(actor.rig, this.save.loadouts[actor.character].maskOn, actor.character);
+    animateHumanoid(actor.rig, actor.anim, actor.animTime, actor.vel.length(), actor.aiming ? -0.1 : 0);
+  }
+
+  private animateVault(dt: number): void {
+    const target = this.vaultOpen ? Math.PI * 0.55 : 0;
+    this.vaultAngle = THREE.MathUtils.damp(this.vaultAngle, target, 2.2, dt);
+    this.world.vaultDoor.rotation.y = this.vaultAngle;
+    this.world.vaultDoor.position.x = this.vaultOpen ? 2.4 : 0;
+  }
+
+  private render(): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const inGameView = this.players.length > 0 && (this.screen === 'playing' || this.screen === 'paused' || this.screen === 'settings');
+    if (inGameView && this.mode === 'coop' && this.players.length > 1) {
+      this.renderer.setScissorTest(true);
+      this.renderer.setViewport(0, 0, w / 2, h);
+      this.renderer.setScissor(0, 0, w / 2, h);
+      this.cameras[0].camera.aspect = w / 2 / h;
+      this.cameras[0].camera.updateProjectionMatrix();
+      this.drawCamera(this.cameras[0].camera, 0);
+      this.renderer.setViewport(w / 2, 0, w / 2, h);
+      this.renderer.setScissor(w / 2, 0, w / 2, h);
+      this.cameras[1].camera.aspect = w / 2 / h;
+      this.cameras[1].camera.updateProjectionMatrix();
+      this.drawCamera(this.cameras[1].camera, 1);
+      this.renderer.setScissorTest(false);
+    } else {
+      this.renderer.setScissorTest(false);
+      this.renderer.setViewport(0, 0, w, h);
+      const cam = this.cameras[0].camera;
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+      this.drawCamera(cam, 0);
+    }
+  }
+
+  private drawCamera(camera: THREE.Camera, index: number): void {
+    if (this.post[index].enabled && this.players.length > 0 && this.mode !== 'coop') {
+      this.post[index].setCamera(camera);
+      this.post[index].render();
+    } else {
+      this.renderer.render(this.scene, camera);
+    }
+  }
+
+  private onResize = (): void => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.renderer.setSize(w, h);
+    for (const c of this.cameras) {
+      c.camera.aspect = w / h;
+      c.camera.updateProjectionMatrix();
+    }
+    for (const p of this.post) p.setSize(w, h);
+  };
+}

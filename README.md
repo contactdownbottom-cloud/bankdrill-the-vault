@@ -1,1 +1,34 @@
-# bankdrill-the-vault
+# BANKDRILL: THE VAULT
+
+A fully playable 3D third-person urban action-adventure browser game set in downtown Rochester, NY. Defend BANKDRILL Headquarters and the underground vault complex as Guard One or Guard Two.
+
+## Run
+
+```bash
+npm install
+npm run dev
+```
+
+Production build:
+
+```bash
+npm run build
+npm run preview
+```
+
+## Features
+
+- Three.js WebGL2 renderer with ACES Filmic tone mapping, PBR materials, soft shadows, bloom, and procedural canvas textures
+- Day/night cycle and dynamic weather: clear, rain, storm, fog
+- Explorable downtown grid, Genesee River bridge, enterable HQ, rooftop helipad, and underground vault
+- Guard One and Guard Two with procedural animation, abilities, and armory loadouts
+- Third-person camera, weapon wheel, five firearms, melee, armored SUV
+- 10-mission vault defense campaign, AI partner, local split-screen co-op
+- Keyboard/mouse and Xbox / DualSense gamepad support with remapping and haptics
+- Procedural Web Audio, localStorage saves, graphics presets, live FPS counter
+
+## Controls
+
+Keyboard: WASD move, mouse look, Shift sprint, Space jump, C crouch, E interact, R reload, RMB aim, LMB fire, Q/Tab weapon wheel, 1-5 weapons, V melee, F vehicle, Esc pause
+
+Gamepad: left stick move, right stick camera, L3 sprint, A/Cross jump, B/Circle crouch, X/Square interact/reload, LT/L2 aim, RT/R2 fire, LB/L1 wheel, Y/Triangle switch, R3 melee, Menu/Options pause
