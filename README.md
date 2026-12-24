@@ -2,6 +2,8 @@
 
 A fully playable 3D third-person urban action-adventure browser game set in downtown Rochester, NY. Defend BANKDRILL Headquarters and the underground vault complex as Guard One or Guard Two.
 
+Play live: https://contactdownbottom-cloud.github.io/bankdrill-the-vault/
+
 ## Run
 
 ```bash
