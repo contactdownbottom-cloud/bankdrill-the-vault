@@ -230,8 +230,34 @@ button.menu-btn:hover, button.menu-btn.active, .menu-btn:focus {
 .hud-tc { top: 36px; }
 .hud-tl { top: 0; left: 0; }
 .hud-tr { top: 0; right: 0; text-align: right; }
+#hud-p2 { bottom: 220px !important; top: auto !important; }
 .hud-bl { bottom: 0; left: 0; }
-.hud-br { bottom: 0; right: 0; text-align: right; }
+.hud-br {
+  bottom: 0;
+  right: 0;
+  text-align: right;
+  background: linear-gradient(270deg, rgba(0,0,0,0.5), transparent);
+}
+.zone-name { font-size: 16px; color: var(--gold-bright); }
+#minimap {
+  display: block;
+  margin: 8px 0 0 auto;
+  width: 168px;
+  height: 168px;
+  border: 1px solid var(--line);
+  background: rgba(6,8,12,0.88);
+}
+.bounds-warn {
+  position: absolute;
+  top: 92px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(40, 8, 8, 0.82);
+  border: 1px solid #d64545;
+  color: #ffd0d0;
+  padding: 8px 16px;
+  letter-spacing: 0.08em;
+}
 .hud-tc { top: 18px; left: 50%; transform: translateX(-50%); text-align: center; }
 .hud-bc { bottom: 18px; left: 50%; transform: translateX(-50%); text-align: center; }
 

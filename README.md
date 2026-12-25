@@ -22,7 +22,9 @@ npm run preview
 
 - Three.js WebGL2 renderer with ACES Filmic tone mapping, PBR materials, soft shadows, bloom, and procedural canvas textures
 - Day/night cycle and dynamic weather: clear, rain, storm, fog
-- Explorable downtown grid, Genesee River bridge, enterable HQ, rooftop helipad, and underground vault
+- Connected downtown Rochester world: map boundary, Main / Broad / State / Exchange / St. Paul streets, city blocks, north-south Genesee River, Main Street Bridge, Broad Street Bridge, enterable parking garage, HQ plaza, and underground vault
+- Live downtown minimap and district HUD with Mission 01 objective markers
+- CC0 Poly Haven 1K PBR maps for asphalt, brick, concrete, limestone, and granite
 - Official Guard One and Guard Two character art on the title, select, armory, Mission 01 Step 7, and gameplay HUD
 - Guard One and Guard Two with upgraded 3D models, procedural animation, abilities, and armory loadouts
 - Third-person camera, weapon wheel, five firearms, melee, armored SUV

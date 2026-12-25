@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { AABB, CoverPoint, Interactable } from '../core/types';
 import type { MaterialLibrary } from '../gfx/Materials';
 import type { TextureLibrary } from '../gfx/Textures';
+import { buildDowntown, updateDowntown } from './Downtown';
+import { downtownGroundHeight, PATROL_POINT } from './layout';
 
 export interface WorldData {
   group: THREE.Group;
@@ -14,6 +16,7 @@ export interface WorldData {
   vaultDoor: THREE.Group;
   helicopter: THREE.Group;
   lamps: THREE.PointLight[];
+  update: (dt: number, time: number, night: boolean) => void;
 }
 
 function boxAABB(x: number, y: number, z: number, w: number, h: number, d: number): AABB {
@@ -51,8 +54,9 @@ export function groundHeight(x: number, z: number, y: number): number {
   if (y > 16 && y < 22 && x > -16 && x < 16 && z > -52 && z < -30) return 18;
   if (y > 10 && y < 16 && x > -16 && x < 16 && z > -52 && z < -30) return 12;
   if (y > 4.5 && y < 10 && x > -16 && x < 16 && z > -52 && z < -30) return 6;
-  if (z > 88 && z < 122 && x > -8 && x < 8) return 2.2;
   if (x > -18 && x < 18 && z > -56 && z < -24 && y > -1 && y < 4) return 0.04;
+  const downtown = downtownGroundHeight(x, z, y);
+  if (downtown !== null) return downtown;
   return 0;
 }
 
@@ -76,18 +80,13 @@ export class WorldBuilder {
     const interactables: Interactable[] = [];
     const lamps: THREE.PointLight[] = [];
 
-    this.buildGround(group);
-    this.buildStreets(group);
-    this.buildRiver(group, colliders);
-    this.buildSkyline(group, colliders, covers);
-    this.buildStreetProps(group, lamps, covers);
+    const downtown = buildDowntown(group, this.mats, colliders, covers, lamps);
     this.buildHeadquarters(group, colliders, interactables, lamps);
     this.buildVault(group, colliders, interactables, lamps);
     const goldBars = this.buildGold(group);
     const cashStacks = this.buildCash(group);
     const vaultDoor = this.buildVaultDoor(group, interactables);
     const helicopter = this.buildHelicopter(group);
-    this.buildParkingGarage(group, colliders);
     this.placeMissionProps(interactables);
 
     return {
@@ -101,149 +100,8 @@ export class WorldBuilder {
       vaultDoor,
       helicopter,
       lamps,
+      update: (dt, time, night) => updateDowntown(dt, time, downtown.waterMat, downtown.trafficLights, night),
     };
-  }
-
-  private buildGround(group: THREE.Group): void {
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), this.mats.asphalt);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    group.add(ground);
-  }
-
-  private buildStreets(group: THREE.Group): void {
-    const sidewalk = this.mats.sidewalk;
-    const mark = new THREE.MeshStandardMaterial({ color: 0xd8c98a, roughness: 0.6, metalness: 0.1 });
-    for (let i = -4; i <= 4; i++) {
-      const z = i * 40;
-      addMesh(group, new THREE.BoxGeometry(280, 0.12, 3.2), sidewalk, 0, 0.06, z - 9.2, false, true);
-      addMesh(group, new THREE.BoxGeometry(280, 0.12, 3.2), sidewalk, 0, 0.06, z + 9.2, false, true);
-      addMesh(group, new THREE.BoxGeometry(3.2, 0.12, 280), sidewalk, i * 40 - 9.2, 0.06, 0, false, true);
-      addMesh(group, new THREE.BoxGeometry(3.2, 0.12, 280), sidewalk, i * 40 + 9.2, 0.06, 0, false, true);
-    }
-    for (let x = -120; x <= 120; x += 8) {
-      addMesh(group, new THREE.BoxGeometry(3.4, 0.02, 0.18), mark, x, 0.03, 0, false, false);
-      addMesh(group, new THREE.BoxGeometry(0.18, 0.02, 3.4), mark, 0, 0.03, x, false, false);
-    }
-  }
-
-  private buildRiver(group: THREE.Group, colliders: AABB[]): void {
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(280, 36), this.mats.water);
-    water.rotation.x = -Math.PI / 2;
-    water.position.set(0, -0.35, 105);
-    group.add(water);
-    addMesh(group, new THREE.BoxGeometry(18, 0.5, 36), this.mats.concrete, 0, 1.9, 105, true, true);
-    addMesh(group, new THREE.BoxGeometry(1.1, 1.4, 36), this.mats.steel, -8.4, 2.6, 105);
-    addMesh(group, new THREE.BoxGeometry(1.1, 1.4, 36), this.mats.steel, 8.4, 2.6, 105);
-    for (let z = 90; z <= 120; z += 6) {
-      addMesh(group, new THREE.CylinderGeometry(0.12, 0.12, 4.2, 8), this.mats.gold, -8.4, 3.4, z);
-      addMesh(group, new THREE.CylinderGeometry(0.12, 0.12, 4.2, 8), this.mats.gold, 8.4, 3.4, z);
-    }
-    colliders.push(boxAABB(-8.4, 1.8, 105, 1.1, 2.2, 36));
-    colliders.push(boxAABB(8.4, 1.8, 105, 1.1, 2.2, 36));
-    const bank = this.mats.concrete;
-    addMesh(group, new THREE.BoxGeometry(280, 1.4, 3), bank, 0, 0.2, 86);
-    addMesh(group, new THREE.BoxGeometry(280, 1.4, 3), bank, 0, 0.2, 124);
-  }
-
-  private buildSkyline(group: THREE.Group, colliders: AABB[], covers: CoverPoint[]): void {
-    const buildings: { x: number; z: number; w: number; d: number; h: number; brick: boolean }[] = [];
-    for (let gx = -3; gx <= 3; gx++) {
-      for (let gz = -3; gz <= 3; gz++) {
-        if (gx === 0 && gz === -1) continue;
-        if (gz === 2) continue;
-        const x = gx * 40 + (gx >= 0 ? 20 : -20);
-        const z = gz * 40 + (gz >= 0 ? 20 : -20);
-        if (Math.abs(x) < 26 && z < -10 && z > -70) continue;
-        const w = 14 + ((gx * 13 + gz * 7) % 8);
-        const d = 14 + ((gx * 5 + gz * 11) % 8);
-        const h = 18 + ((Math.abs(gx) + Math.abs(gz) * 3) % 7) * 8 + (gx === 0 ? 10 : 0);
-        buildings.push({ x, z, w, d, h, brick: (gx + gz) % 2 === 0 });
-      }
-    }
-    buildings.push({ x: -48, z: -8, w: 16, d: 18, h: 28, brick: true });
-    buildings.push({ x: 48, z: -28, w: 18, d: 16, h: 46, brick: false });
-    buildings.push({ x: -36, z: 48, w: 20, d: 16, h: 34, brick: false });
-    buildings.push({ x: 40, z: 52, w: 16, d: 18, h: 30, brick: true });
-
-    const dummy = new THREE.Object3D();
-    const body = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.mats.windows, buildings.length);
-    body.castShadow = false;
-    body.receiveShadow = true;
-    buildings.forEach((b, i) => {
-      dummy.position.set(b.x, b.h / 2, b.z);
-      dummy.scale.set(b.w, b.h, b.d);
-      dummy.updateMatrix();
-      body.setMatrixAt(i, dummy.matrix);
-      colliders.push(boxAABB(b.x, 0, b.z, b.w, b.h, b.d));
-      covers.push({ x: b.x + b.w / 2 + 1.2, y: 0, z: b.z, nx: 1, nz: 0 });
-      covers.push({ x: b.x - b.w / 2 - 1.2, y: 0, z: b.z, nx: -1, nz: 0 });
-    });
-    body.instanceMatrix.needsUpdate = true;
-    group.add(body);
-
-    const roofMat = this.mats.concrete;
-    buildings.forEach((b) => {
-      addMesh(group, new THREE.BoxGeometry(b.w + 0.4, 0.5, b.d + 0.4), roofMat, b.x, b.h + 0.2, b.z, false, true);
-    });
-  }
-
-  private buildStreetProps(group: THREE.Group, lamps: THREE.PointLight[], covers: CoverPoint[]): void {
-    const poleGeo = new THREE.CylinderGeometry(0.08, 0.1, 5.2, 8);
-    const headGeo = new THREE.SphereGeometry(0.22, 10, 10);
-    const treeTrunk = new THREE.CylinderGeometry(0.16, 0.22, 2.4, 7);
-    const treeTop = new THREE.ConeGeometry(1.3, 3.2, 8);
-    const lampCount = 48;
-    const poles = new THREE.InstancedMesh(poleGeo, this.mats.steel, lampCount);
-    const heads = new THREE.InstancedMesh(headGeo, this.mats.lamp, lampCount);
-    const trunks = new THREE.InstancedMesh(treeTrunk, this.mats.wood, 36);
-    const crowns = new THREE.InstancedMesh(treeTop, this.mats.foliage, 36);
-    const dummy = new THREE.Object3D();
-    let li = 0;
-    let ti = 0;
-    for (let i = -5; i <= 5; i++) {
-      for (const side of [-11.4, 11.4]) {
-        if (li >= lampCount) break;
-        const x = i * 22;
-        dummy.position.set(x, 2.6, side);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        poles.setMatrixAt(li, dummy.matrix);
-        dummy.position.set(x, 5.3, side);
-        dummy.updateMatrix();
-        heads.setMatrixAt(li, dummy.matrix);
-        if (li % 6 === 0) {
-          const light = new THREE.PointLight(0xffd7a0, 12, 26, 2);
-          light.position.set(x, 5.2, side);
-          group.add(light);
-          lamps.push(light);
-        }
-        li++;
-      }
-      if (ti < 36) {
-        dummy.position.set(i * 18 + 6, 1.2, 13.2);
-        dummy.updateMatrix();
-        trunks.setMatrixAt(ti, dummy.matrix);
-        dummy.position.set(i * 18 + 6, 3.4, 13.2);
-        dummy.updateMatrix();
-        crowns.setMatrixAt(ti, dummy.matrix);
-        ti++;
-      }
-    }
-    poles.castShadow = true;
-    group.add(poles, heads, trunks, crowns);
-
-    const carMat = new THREE.MeshPhysicalMaterial({ color: 0x1a1c22, metalness: 0.7, roughness: 0.28, clearcoat: 0.8 });
-    for (let i = 0; i < 10; i++) {
-      const x = -50 + i * 11;
-      const z = i % 2 === 0 ? -6.4 : 6.4;
-      const car = new THREE.Group();
-      addMesh(car, new THREE.BoxGeometry(4.2, 0.7, 1.8), carMat, 0, 0.55, 0);
-      addMesh(car, new THREE.BoxGeometry(2.2, 0.55, 1.7), this.mats.blackGlass, -0.2, 1.1, 0);
-      car.position.set(x, 0, z);
-      group.add(car);
-      covers.push({ x, y: 0, z: z + (z > 0 ? 1.4 : -1.4), nx: 0, nz: z > 0 ? 1 : -1 });
-    }
   }
 
   private buildHeadquarters(
@@ -282,6 +140,14 @@ export class WorldBuilder {
     addMesh(hq, new THREE.BoxGeometry(0.4, 5.4, 26), this.mats.marble, -15.6, 2.7, -40);
     addMesh(hq, new THREE.BoxGeometry(0.4, 5.4, 26), this.mats.marble, 15.6, 2.7, -40);
     addMesh(hq, new THREE.BoxGeometry(8, 3.2, 1.4), this.mats.hqBlack, 0, 1.6, -50.5);
+    addMesh(hq, new THREE.BoxGeometry(4.6, 1.15, 1.5), this.mats.steel, -10.5, 0.7, -36);
+    addMesh(hq, new THREE.BoxGeometry(1.4, 0.9, 0.08), this.mats.ledBlue, -10.5, 1.7, -35.2, false, false);
+    const securitySign = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.4, 0.7),
+      new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x1a4a66, emissiveIntensity: 0.6 }),
+    );
+    securitySign.position.set(-10.5, 2.5, -35.15);
+    hq.add(securitySign);
     const lobbySign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.4), new THREE.MeshStandardMaterial({ map: this.tex.sign, emissive: 0x221c08, emissiveIntensity: 0.5 }));
     lobbySign.position.set(0, 3.6, -49.7);
     hq.add(lobbySign);
@@ -492,13 +358,6 @@ export class WorldBuilder {
     return heli;
   }
 
-  private buildParkingGarage(group: THREE.Group, colliders: AABB[]): void {
-    addMesh(group, new THREE.BoxGeometry(22, 10, 16), this.mats.concrete, 62, 5, 8);
-    addMesh(group, new THREE.BoxGeometry(20, 0.3, 14), this.mats.concrete, 62, 3.4, 8, false, true);
-    addMesh(group, new THREE.BoxGeometry(20, 0.3, 14), this.mats.concrete, 62, 6.6, 8, false, true);
-    colliders.push(boxAABB(62, 0, 8, 22, 10, 16));
-  }
-
   private placeMissionProps(interactables: Interactable[]): void {
     interactables.push({ id: 'civ-1', kind: 'civilian', x: -6, y: 0, z: -36, radius: 2, label: 'Rescue civilian' });
     interactables.push({ id: 'civ-2', kind: 'civilian', x: 5, y: 0, z: -42, radius: 2, label: 'Rescue civilian' });
@@ -513,7 +372,7 @@ export class WorldBuilder {
     interactables.push({ id: 'gold-4', kind: 'gold', x: 10, y: -10, z: -68, radius: 2.2, label: 'Recover gold pallet' });
     interactables.push({ id: 'gold-5', kind: 'gold', x: -4, y: -10, z: -84, radius: 2.2, label: 'Secure cash pallet' });
     interactables.push({ id: 'gold-6', kind: 'gold', x: 4, y: -10, z: -84, radius: 2.2, label: 'Secure cash pallet' });
-    interactables.push({ id: 'patrol', kind: 'extract', x: 0, y: 2.2, z: 104, radius: 8, label: 'Patrol checkpoint' });
+    interactables.push({ id: 'patrol', kind: 'extract', x: PATROL_POINT.x, y: PATROL_POINT.y, z: PATROL_POINT.z, radius: 8, label: 'Patrol checkpoint' });
     interactables.push({ id: 'm1-security', kind: 'terminal', x: -12, y: -10, z: -40, radius: 2.4, label: 'Secure Security Console' });
     interactables.push({ id: 'm1-vault-lock', kind: 'terminal', x: 0, y: -10, z: -52, radius: 2.6, label: 'Lock Vault Security Terminal' });
     interactables.push({ id: 'm1-evac', kind: 'extract', x: 0, y: 0, z: -16, radius: 5.5, label: 'HQ Safe Evacuation Zone' });

@@ -282,6 +282,12 @@ export class UI {
           <div class="stat-value" id="hud-ammo">30 / 180</div>
           <div class="muted" id="hud-controls"></div>
         </div>
+        <div class="hud-br">
+          <div class="stat-label">Downtown Rochester</div>
+          <div class="stat-value zone-name" id="hud-zone">Main Street</div>
+          <canvas id="minimap" width="196" height="196"></canvas>
+        </div>
+        <div class="bounds-warn hidden" id="hud-bounds">Downtown boundary — turn back</div>
         <div class="hud-bc"><div class="prompt hidden" id="hud-prompt"></div></div>
         <div class="crosshair" id="crosshair"></div>
         <div class="hitmarker" id="hitmarker"></div>
