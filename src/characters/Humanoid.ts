@@ -667,16 +667,30 @@ function civilianFaceTexture(woman: boolean): THREE.Texture {
 }
 
 function addPhotoFace(head: THREE.Group, woman: boolean): void {
-  const mat = new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshBasicMaterial({
     map: civilianFaceTexture(woman),
     transparent: true,
-    alphaTest: 0.18,
-    roughness: 0.56,
-    metalness: 0.02,
+    alphaTest: 0.12,
     side: THREE.FrontSide,
+    toneMapped: false,
+    depthWrite: true,
   });
-  const card = mesh(new THREE.PlaneGeometry(woman ? 0.2 : 0.21, woman ? 0.23 : 0.24), mat, false);
-  card.position.set(0, woman ? 0.018 : 0.014, 0.126);
+  const width = woman ? 0.228 : 0.236;
+  const height = woman ? 0.268 : 0.276;
+  const geo = new THREE.PlaneGeometry(width, height, 20, 20);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const nx = x / (width * 0.5);
+    const ny = y / (height * 0.5);
+    const wrap = Math.max(0, 1 - nx * nx * 0.78 - ny * ny * 0.36);
+    pos.setZ(i, wrap * 0.048);
+  }
+  geo.computeVertexNormals();
+  const card = mesh(geo, mat, false);
+  card.position.set(0, woman ? 0.016 : 0.012, 0.104);
+  card.renderOrder = 2;
   head.add(card);
 }
 
@@ -1124,8 +1138,8 @@ function buildCivilianNpc(woman: boolean, mats: MaterialLibrary): BuiltHumanoid 
   const suit = solidCloth(woman ? 0x2a2e36 : 0x1a2333, 0.64);
   const shirt = new THREE.MeshStandardMaterial({ color: woman ? 0x121418 : 0xf4f1ea, roughness: 0.58, metalness: 0.04 });
   const skin = mats.skinLight.clone();
-  skin.color.set(woman ? 0xe8c0a4 : 0xd4a882);
-  skin.roughness = 0.52;
+  skin.color.set(woman ? 0xc9a07e : 0xb88868);
+  skin.roughness = 0.58;
   parts.hips.position.y = woman ? 0.94 : 1.0;
   const pelvis = mesh(new THREE.SphereGeometry(woman ? 0.155 : 0.175, 16, 12), suit);
   pelvis.scale.set(woman ? 1.14 : 1.05, 0.7, 0.86);
@@ -1182,8 +1196,12 @@ function buildCivilianNpc(woman: boolean, mats: MaterialLibrary): BuiltHumanoid 
   }
   parts.head.position.y = 0.62;
   parts.torso.add(parts.head);
-  const skull = mesh(new THREE.SphereGeometry(0.125, 16, 14), skin);
+  const skull = mesh(new THREE.SphereGeometry(0.112, 18, 14), skin);
+  skull.scale.set(0.86, 1.08, 0.9);
   parts.head.add(skull);
+  const neck = mesh(new THREE.CylinderGeometry(0.04, 0.048, 0.09, 12), skin);
+  neck.position.y = -0.118;
+  parts.head.add(neck);
   const hairMat = mats.hair.clone();
   hairMat.color.set(woman ? 0x3a2418 : 0x2c1c14);
   hairMat.roughness = 0.68;
@@ -1191,44 +1209,35 @@ function buildCivilianNpc(woman: boolean, mats: MaterialLibrary): BuiltHumanoid 
   hairMat.clearcoat = 0.08;
   hairMat.envMapIntensity = 0.45;
   if (woman) {
-    const cap = mesh(new THREE.SphereGeometry(0.128, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), hairMat);
-    cap.scale.set(1.04, 0.72, 1.08);
-    cap.position.set(0, 0.048, -0.03);
+    const cap = mesh(new THREE.SphereGeometry(0.112, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), hairMat);
+    cap.scale.set(1.0, 0.62, 1.14);
+    cap.position.set(0, 0.046, -0.062);
     parts.hair.add(cap);
-    const hairline = mesh(new THREE.SphereGeometry(0.09, 12, 10), hairMat);
-    hairline.scale.set(1.18, 0.28, 0.42);
-    hairline.position.set(0, 0.086, 0.028);
-    parts.hair.add(hairline);
-    const sideL = mesh(new THREE.SphereGeometry(0.036, 10, 8), hairMat);
-    sideL.scale.set(0.55, 1.35, 0.7);
-    sideL.position.set(-0.112, -0.012, -0.01);
+    const sideL = mesh(new THREE.SphereGeometry(0.03, 10, 8), hairMat);
+    sideL.scale.set(0.48, 1.28, 0.62);
+    sideL.position.set(-0.1, -0.018, -0.028);
     const sideR = sideL.clone();
-    sideR.position.x = 0.112;
+    sideR.position.x = 0.1;
     parts.hair.add(sideL, sideR);
-    const bun = mesh(new THREE.SphereGeometry(0.05, 12, 10), hairMat);
+    const bun = mesh(new THREE.SphereGeometry(0.048, 12, 10), hairMat);
     bun.scale.set(1.08, 0.92, 0.98);
-    bun.position.set(0.008, 0.012, -0.148);
+    bun.position.set(0.008, 0.01, -0.142);
     parts.hair.add(bun);
-    const nape = mesh(new THREE.SphereGeometry(0.052, 10, 8), hairMat);
-    nape.scale.set(1.18, 0.72, 0.72);
-    nape.position.set(0, -0.046, -0.108);
+    const nape = mesh(new THREE.SphereGeometry(0.048, 10, 8), hairMat);
+    nape.scale.set(1.16, 0.7, 0.7);
+    nape.position.set(0, -0.05, -0.1);
     parts.hair.add(nape);
   } else {
-    const crop = mesh(new THREE.SphereGeometry(0.128, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), hairMat);
-    crop.scale.set(1.05, 0.7, 1.08);
-    crop.position.set(0, 0.05, -0.028);
+    const crop = mesh(new THREE.SphereGeometry(0.112, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.44), hairMat);
+    crop.scale.set(1.0, 0.6, 1.14);
+    crop.position.set(0, 0.048, -0.06);
     parts.hair.add(crop);
-    const sideL = mesh(new THREE.SphereGeometry(0.034, 10, 8), hairMat);
-    sideL.scale.set(0.5, 1.15, 0.72);
-    sideL.position.set(-0.114, 0.01, -0.01);
+    const sideL = mesh(new THREE.SphereGeometry(0.028, 10, 8), hairMat);
+    sideL.scale.set(0.46, 1.08, 0.64);
+    sideL.position.set(-0.1, 0.004, -0.03);
     const sideR = sideL.clone();
-    sideR.position.x = 0.114;
+    sideR.position.x = 0.1;
     parts.hair.add(sideL, sideR);
-    const sideburnL = mesh(new THREE.BoxGeometry(0.02, 0.058, 0.028), hairMat);
-    sideburnL.position.set(-0.112, -0.006, 0.028);
-    const sideburnR = sideburnL.clone();
-    sideburnR.position.x = 0.112;
-    parts.hair.add(sideburnL, sideburnR);
   }
   parts.head.add(parts.hair);
   parts.mask.visible = false;
@@ -1252,11 +1261,11 @@ function buildCivilianNpc(woman: boolean, mats: MaterialLibrary): BuiltHumanoid 
   nose.position.set(0, -0.006, 0.138);
   const mouth = mesh(new THREE.BoxGeometry(0.036, 0.008, 0.01), new THREE.MeshStandardMaterial({ color: woman ? 0xa45c56 : 0x8a4c46 }));
   mouth.position.set(0, -0.038, 0.13);
-  const earL = mesh(new THREE.SphereGeometry(0.022, 8, 8), skin);
-  earL.scale.set(0.45, 0.8, 0.55);
-  earL.position.set(-0.122, 0.0, 0.01);
+  const earL = mesh(new THREE.SphereGeometry(0.016, 8, 8), skin);
+  earL.scale.set(0.38, 0.72, 0.48);
+  earL.position.set(-0.092, 0.0, -0.018);
   const earR = earL.clone();
-  earR.position.x = 0.122;
+  earR.position.x = 0.092;
   parts.face.add(irisL, irisR);
   parts.face.add(eyeL, eyeR, browL, browR, nose, mouth, earL, earR);
   parts.face.visible = false;
