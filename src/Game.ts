@@ -910,6 +910,7 @@ export class Game {
       actor.anim = 'drive';
       actor.pos.copy(this.vehicle.position);
       actor.rig.root.visible = false;
+      if (this.partner && actor.index === 0) this.partner.rig.root.visible = false;
       if (input.cameraMode || input.cinematicDrive) cam.toggleCinematicDriving();
       this.updateActorCamera(actor, cam, input, dt, false);
       return;
@@ -1310,6 +1311,7 @@ export class Game {
   private updatePartner(partner: Actor, dt: number): void {
     const player = this.players[0];
     if (!player) return;
+    partner.rig.root.visible = !player.inVehicle;
     if (player.downed && partner.pos.distanceTo(player.pos) < 2.2) {
       player.revive += dt * 0.45;
       partner.anim = 'revive';
@@ -1564,7 +1566,7 @@ export class Game {
       glyphs: this.input.glyphs(0),
       cameraLabel: this.cameras[0]?.hudLabel() ?? 'Standard Third-Person · Right Shoulder',
       cameraLabelP2: this.cameras[1]?.hudLabel() ?? '',
-      backend: `${this.physics.backend === 'rapier' ? 'Rapier' : 'AABB'} · ${this.rendererInfo.backend === 'webgl2' ? 'WebGL 2' : 'WebGL'}${this.rendererInfo.webgpuAvailable ? ' · WebGPU ready' : ''}`,
+      backend: `${this.physics.backend === 'rapier' ? 'Rapier' : 'AABB'} · ${this.rendererInfo.backend === 'webgl2' ? 'WebGL 2' : 'WebGL'}`,
       coop: this.mode === 'coop',
       character: p.character,
       partnerCharacter: (this.players[1] ?? this.partner)?.character ?? (p.character === 'guardOne' ? 'guardTwo' : 'guardOne'),

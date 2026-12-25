@@ -383,28 +383,48 @@ button.menu-btn:hover, button.menu-btn.active, .menu-btn:focus {
   width: 2px;
   background: rgba(212,175,55,0.45);
 }
-.hud.coop .hud-tl { max-width: 46vw; }
-.hud.coop .hud-tr { max-width: 46vw; }
+.hud.coop .hud-tl { max-width: 210px; }
+.hud.coop .bar { width: 140px; }
+.hud.coop .hud-tr {
+  right: calc(50% + 6px);
+  max-width: 190px;
+  padding: 10px;
+}
 .hud.coop .hud-tc {
-  left: 25%;
-  max-width: 44vw;
+  left: 28%;
+  top: 128px;
+  max-width: 200px;
+}
+.hud.coop .hud-tc .objective {
+  min-width: 0;
+  width: 210px;
+  padding: 6px 8px;
 }
 .hud.coop .hud-m1 {
-  max-width: min(240px, 44vw);
-  bottom: 132px;
+  max-width: 210px;
+  bottom: 148px;
 }
-.hud.coop .hud-bl { max-width: 44vw; }
-.hud.coop .hud-br { max-width: 44vw; }
+.hud.coop .hud-bl { max-width: 46vw; }
+.hud.coop .hud-br {
+  right: calc(50% + 6px);
+  max-width: 180px;
+}
+.hud.coop #minimap { width: 112px; height: 112px; }
+.hud.coop .hud-bc { left: 25%; bottom: 86px; }
 .hud.coop #hud-p2 {
-  left: 50%;
-  right: 0;
-  width: 48%;
+  left: calc(50% + 12px);
+  right: auto;
+  width: auto;
+  max-width: 280px;
   top: auto !important;
-  bottom: 0 !important;
+  bottom: 12px !important;
   align-items: flex-start;
   text-align: left;
 }
 .hud.coop .hud-badge.partner { display: none; }
+.hud.coop .camera-chip { display: none; }
+.hud.coop .hud-br .stat-label,
+.hud.coop .hud-br .zone-name { white-space: nowrap; }
 
 .wheel {
   position: absolute;

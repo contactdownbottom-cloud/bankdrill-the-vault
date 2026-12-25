@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import WebGPU from 'three/addons/capabilities/WebGPU.js';
 
 export interface RendererBackendInfo {
   backend: 'webgl2' | 'webgl';
@@ -33,14 +32,13 @@ export function createGameRenderer(canvas: HTMLCanvasElement): {
 
 export async function probeWebGPU(info: RendererBackendInfo): Promise<RendererBackendInfo> {
   try {
-    const available = WebGPU.isAvailable();
-    const compatibility = WebGPU.isCompatibilityAvailable();
+    const present = Boolean(navigator.gpu);
     return {
       ...info,
-      webgpuAvailable: available,
-      webgpuCompatibility: compatibility,
-      reason: available
-        ? 'WebGPU is available in this browser. The playable renderer stays on WebGL 2 until the post stack is ported.'
+      webgpuAvailable: present,
+      webgpuCompatibility: present,
+      reason: present
+        ? 'WebGPU API is present. The playable renderer stays on WebGL 2 until the post stack is ported.'
         : 'WebGPU is not available in this browser. Rendering stays on WebGL.',
     };
   } catch (error) {

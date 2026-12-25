@@ -96,11 +96,11 @@ export class AssetLoader {
 
   private async urlExists(url: string): Promise<boolean> {
     try {
-      const head = await fetch(url, { method: 'HEAD' });
-      if (head.ok) return true;
-      if (head.status !== 405 && head.status !== 501) return false;
-      const get = await fetch(url, { method: 'GET' });
-      return get.ok;
+      const res = await fetch(url, { method: 'GET' });
+      if (!res.ok) return false;
+      const type = (res.headers.get('content-type') || '').toLowerCase();
+      if (type.includes('text/html')) return false;
+      return true;
     } catch {
       return false;
     }
