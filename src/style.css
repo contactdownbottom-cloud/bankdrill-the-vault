@@ -383,6 +383,28 @@ button.menu-btn:hover, button.menu-btn.active, .menu-btn:focus {
   width: 2px;
   background: rgba(212,175,55,0.45);
 }
+.hud.coop .hud-tl { max-width: 46vw; }
+.hud.coop .hud-tr { max-width: 46vw; }
+.hud.coop .hud-tc {
+  left: 25%;
+  max-width: 44vw;
+}
+.hud.coop .hud-m1 {
+  max-width: min(240px, 44vw);
+  bottom: 132px;
+}
+.hud.coop .hud-bl { max-width: 44vw; }
+.hud.coop .hud-br { max-width: 44vw; }
+.hud.coop #hud-p2 {
+  left: 50%;
+  right: 0;
+  width: 48%;
+  top: auto !important;
+  bottom: 0 !important;
+  align-items: flex-start;
+  text-align: left;
+}
+.hud.coop .hud-badge.partner { display: none; }
 
 .wheel {
   position: absolute;

@@ -31,7 +31,10 @@ import { UI } from './ui/UI';
 import { ArmoredVehicle } from './vehicle/Vehicle';
 import { AmbientLife } from './world/Ambient';
 import { WeatherSystem } from './world/Weather';
-import { WorldBuilder, groundHeight, resolveCollisions, type WorldData } from './world/World';
+import { WorldBuilder, groundHeight, type WorldData } from './world/World';
+import { AssetLoader } from './assets/AssetLoader';
+import { createGameRenderer, probeWebGPU, type RendererBackendInfo } from './gfx/RendererBackend';
+import { PhysicsWorld } from './physics/PhysicsWorld';
 import { clampToMap, inRiverChannel, nearBoundary, PATROL_POINT, RIVER_HALF, RIVER_X } from './world/layout';
 import { Minimap } from './ui/Minimap';
 import { Mission01GameMode, type Mission01Host } from './missions/mission01/Mission01GameMode';
@@ -99,6 +102,9 @@ interface Enemy {
 export class Game {
   canvas: HTMLCanvasElement;
   renderer: THREE.WebGLRenderer;
+  rendererInfo: RendererBackendInfo;
+  physics = new PhysicsWorld();
+  assets = new AssetLoader();
   scene = new THREE.Scene();
   save: SaveData;
   input: InputManager;
@@ -160,12 +166,9 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.canvas = canvas;
     this.save = loadSave();
-    this.renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      powerPreference: 'high-performance',
-      alpha: false,
-    });
+    const created = createGameRenderer(canvas);
+    this.renderer = created.renderer;
+    this.rendererInfo = created.info;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.38;
@@ -259,6 +262,13 @@ export class Game {
       if (this.screen === 'playing') this.input.requestLock();
     });
     this.renderer.setAnimationLoop(() => this.frame());
+    void this.bootRuntime();
+  }
+
+  private async bootRuntime(): Promise<void> {
+    await this.physics.init(this.world.colliders);
+    this.rendererInfo = await probeWebGPU(this.rendererInfo);
+    await this.assets.preloadCatalog();
   }
 
   private buildEnvironment(): void {
@@ -461,6 +471,7 @@ export class Game {
     this.vehicle.speed = 0;
     this.vehicle.occupied = false;
     this.vehicle.sync();
+    this.physics.place('vehicle', this.vehicle.position, 1.35, 1.6);
     this.cameras[0].resetForSpawn(0);
     this.cameras[1].resetForSpawn(0);
     this.cameras[0].applySettings(this.cameraSettings);
@@ -787,6 +798,7 @@ export class Game {
     const rotor = this.world.helicopter.getObjectByName('rotor');
     if (rotor) rotor.rotation.y += dt * 8;
     this.animateVault(dt);
+    this.physics.step();
     this.vehicle.setHeadlights(this.weather.timeOfDay > 0.75 || this.weather.timeOfDay < 0.25);
 
     if (this.players[0]) {
@@ -935,9 +947,8 @@ export class Game {
       actor.grounded = false;
     }
     actor.vel.y -= 18 * dt;
-    actor.pos.addScaledVector(actor.vel, dt);
     const height = actor.crouch ? 1.2 : 1.75;
-    resolveCollisions(actor.pos, 0.38, height, this.world.colliders);
+    this.physics.applyMotion(`player-${actor.index}`, actor.pos, actor.vel, dt, 0.38, height, this.world.colliders);
     this.containActor(actor.pos, 0.5);
     const gy = groundHeight(actor.pos.x, actor.pos.z, actor.pos.y);
     if (actor.pos.y <= gy) {
@@ -1188,7 +1199,9 @@ export class Game {
     if (actor.character === 'guardOne') {
       actor.abilityActive = 3.2;
       const dash = new THREE.Vector3(-Math.sin(actor.yaw), 0, -Math.cos(actor.yaw));
-      actor.pos.addScaledVector(dash, 4.5);
+      const dashDt = 1 / 60;
+      dash.multiplyScalar(4.5 / dashDt);
+      this.physics.applyMotion(`player-${actor.index}`, actor.pos, dash, dashDt, 0.38, 1.75, this.world.colliders);
     } else {
       actor.abilityActive = 4.5;
     }
@@ -1223,11 +1236,14 @@ export class Game {
       const idx = floors.findIndex((f) => Math.abs(actor.pos.y - f) < 1.2);
       const next = floors[(Math.max(0, idx) + 1) % floors.length];
       actor.pos.set(13.2, next === -10 ? -10 : next, next === -10 ? -30 : -46);
+      this.physics.place(`player-${actor.index}`, actor.pos, 0.38, 1.75);
       this.ui.toast(next === -10 ? 'Vault Level' : `Floor ${next}`);
     } else if (best.id === 'stairs-vault') {
       actor.pos.set(0, -10, -28);
+      this.physics.place(`player-${actor.index}`, actor.pos, 0.38, 1.75);
     } else if (best.id === 'stairs-up') {
       actor.pos.set(0, 0, -50);
+      this.physics.place(`player-${actor.index}`, actor.pos, 0.38, 1.75);
     } else if (best.kind === 'vault') {
       this.vaultOpen = !this.vaultOpen;
     } else if (best.kind === 'civilian' || best.kind === 'vip') {
@@ -1264,6 +1280,7 @@ export class Game {
       const exitX = this.vehicle.position.x + 2.2;
       const exitZ = this.vehicle.position.z;
       actor.pos.set(exitX, groundHeight(exitX, exitZ, this.vehicle.position.y), exitZ);
+      this.physics.place(`player-${actor.index}`, actor.pos, 0.38, 1.75);
       actor.rig.root.visible = true;
       this.cameras[actor.index]?.beginBlendFrom(this.cameras[actor.index].camera, 0.55);
       return;
@@ -1280,7 +1297,7 @@ export class Game {
     const throttle = -input.moveY;
     const steer = input.moveX;
     const prevSpeed = this.vehicle.speed;
-    this.vehicle.update(dt, throttle, steer, input.crouch, this.world.colliders);
+    this.vehicle.update(dt, throttle, steer, input.crouch, this.world.colliders, this.physics);
     if (Math.abs(prevSpeed) - Math.abs(this.vehicle.speed) > 4.5) {
       for (const cam of this.cameras) cam.addTrauma(0.35);
     }
@@ -1312,12 +1329,14 @@ export class Game {
       }
       if (to.length() > 2.2) {
         to.normalize();
-        partner.pos.addScaledVector(to, 4.4 * dt);
         partner.yaw = Math.atan2(to.x, to.z);
         partner.anim = 'walk';
+        const vel = to.multiplyScalar(4.4);
+        vel.y = 0;
+        this.physics.applyMotion('partner', partner.pos, vel, dt, 0.38, 1.75, this.world.colliders);
       } else partner.anim = 'aim';
       partner.pos.y = groundHeight(partner.pos.x, partner.pos.z, partner.pos.y);
-      resolveCollisions(partner.pos, 0.38, 1.75, this.world.colliders);
+      this.physics.place('partner', partner.pos, 0.38, 1.75);
       this.containActor(partner.pos, 0.5);
       const enemy = this.nearestCombatant(partner.pos);
       if (enemy && partner.pos.distanceTo(enemy.pos) < 28) {
@@ -1347,6 +1366,7 @@ export class Game {
       actor.health = Math.round(actor.maxHealth * 0.4);
       const spawn = this.mission?.spawn ?? { x: 0, y: 0, z: 8 };
       actor.pos.set(spawn.x, spawn.y, spawn.z);
+      this.physics.place(`player-${actor.index}`, actor.pos, 0.38, 1.75);
     }
   }
 
@@ -1403,11 +1423,13 @@ export class Game {
       if (dir.length() > 1.6) {
         dir.normalize();
         const spd = e.kind === 'heavy' || e.kind === 'boss' ? 2.6 : e.kind === 'sniper' ? 2.2 : 3.5;
-        e.pos.addScaledVector(dir, spd * dt);
         e.yaw = Math.atan2(dir.x, dir.z);
+        const vel = dir.multiplyScalar(spd);
+        vel.y = 0;
+        this.physics.applyMotion(`enemy-${this.enemies.indexOf(e)}`, e.pos, vel, dt, 0.4, 1.75, this.world.colliders);
       }
       e.pos.y = groundHeight(e.pos.x, e.pos.z, e.pos.y);
-      resolveCollisions(e.pos, 0.4, 1.75, this.world.colliders);
+      this.physics.place(`enemy-${this.enemies.indexOf(e)}`, e.pos, 0.4, 1.75);
       this.containActor(e.pos, 0.5);
       e.fireCd -= dt;
       if (see && e.fireCd <= 0 && best < (e.kind === 'sniper' ? 60 : 28)) {
@@ -1531,7 +1553,7 @@ export class Game {
       timer: this.freeRoam ? 0 : Math.max(0, this.missionTimer),
       prompt,
       fps: this.fps,
-      frameMs: this.frameMs,
+      frameMs: this.fps > 0 ? 1000 / this.fps : this.frameMs,
       weather: this.weather.kind,
       timeName: this.weather.timeName(),
       hit: this.hitMarker > 0,
@@ -1542,6 +1564,7 @@ export class Game {
       glyphs: this.input.glyphs(0),
       cameraLabel: this.cameras[0]?.hudLabel() ?? 'Standard Third-Person · Right Shoulder',
       cameraLabelP2: this.cameras[1]?.hudLabel() ?? '',
+      backend: `${this.physics.backend === 'rapier' ? 'Rapier' : 'AABB'} · ${this.rendererInfo.backend === 'webgl2' ? 'WebGL 2' : 'WebGL'}${this.rendererInfo.webgpuAvailable ? ' · WebGPU ready' : ''}`,
       coop: this.mode === 'coop',
       character: p.character,
       partnerCharacter: (this.players[1] ?? this.partner)?.character ?? (p.character === 'guardOne' ? 'guardTwo' : 'guardOne'),

@@ -43,6 +43,7 @@ export interface HudState {
   glyphs: ButtonGlyphs;
   cameraLabel: string;
   cameraLabelP2: string;
+  backend: string;
   coop: boolean;
   character: CharacterId;
   partnerCharacter: CharacterId;
@@ -116,7 +117,7 @@ export class UI {
               <div class="brand">Rochester, NY · Headquarters Defense</div>
               <h1>BANKDRILL</h1>
               <h2>THE VAULT</h2>
-              <p class="sub">Photorealistic third-person urban action across downtown Rochester and the underground vault complex.</p>
+              <p class="sub">Third-person urban action across downtown Rochester and the underground vault complex.</p>
               <div class="progress-strip" id="title-progress"></div>
               <div class="menu-col">
                 <button class="menu-btn" data-act="continue">Continue Campaign</button>
@@ -339,6 +340,7 @@ export class UI {
         </div>
         <div class="hud-tr">
           <div class="fps" id="hud-fps">60 FPS</div>
+          <div class="stat-label" id="hud-backend">AABB · WebGL 2</div>
           <div class="stat-label" id="hud-weather">Rain · Night</div>
           <div class="stat-value" id="hud-score">0</div>
           <div class="stat-label" id="hud-cash">$0</div>
@@ -618,7 +620,10 @@ export class UI {
     const s = Math.floor(state.timer % 60);
     (this.root.querySelector('#hud-timer') as HTMLElement).textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     (this.root.querySelector('#hud-fps') as HTMLElement).textContent = `${state.fps.toFixed(0)} FPS · ${state.frameMs.toFixed(1)} ms`;
+    const backend = this.root.querySelector('#hud-backend');
+    if (backend) backend.textContent = state.backend;
     (this.root.querySelector('#hud-weather') as HTMLElement).textContent = `${state.weather} · ${state.timeName}`;
+    this.hud.classList.toggle('coop', state.coop);
     (this.root.querySelector('#hud-score') as HTMLElement).textContent = String(state.score);
     const cash = this.root.querySelector('#hud-cash');
     if (cash) cash.textContent = `$${state.currency}`;

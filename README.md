@@ -21,12 +21,15 @@ npm run preview
 ## Features
 
 - Three.js WebGL2 renderer with ACES Filmic tone mapping, PBR materials, soft shadows, bloom, and procedural canvas textures
+- Rapier 3D collision for players, partner, enemies, and the armored SUV, with AABB fallback if Rapier cannot start
+- GLB/GLTF and FBX loader with procedural fallbacks until authored models are added under `public/assets/models/`
+- WebGPU capability probe; gameplay currently stays on WebGL 2 because the post stack is WebGL-only
 - Day/night cycle and dynamic weather: clear, rain, storm, fog
 - Connected downtown Rochester world: map boundary, Main / Broad / State / Exchange / St. Paul streets, city blocks, north-south Genesee River, Main Street Bridge, Broad Street Bridge, enterable parking garage, HQ plaza, and underground vault
 - Live downtown minimap and district HUD with Mission 01 objective markers
 - CC0 Poly Haven 1K PBR maps for asphalt, brick, concrete, limestone, and granite
 - Official Guard One and Guard Two character art on the title, select, armory, Mission 01 Step 7, and gameplay HUD
-- Guard One and Guard Two with upgraded 3D models, procedural animation, abilities, and armory loadouts
+- Guard One and Guard Two with procedural 3D rigs, animation, abilities, and armory loadouts. These are not skeletal GLB characters yet.
 - AAA third-person camera system with eight gameplay views, wall collision, cinematic blends, and persistent Camera Settings
 - Weapon wheel, five firearms, melee, armored SUV
 - Mission 01: The Headquarters Heist with a 9-step 3D cinematic, Guard One / Guard Two select, 5:00 countdown, four named intruders, civilian evacuation, treasure recovery, security and vault objectives, and a ranked debrief that unlocks Mission 02

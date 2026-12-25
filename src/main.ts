@@ -56,3 +56,12 @@ const game = new Game(canvas, ui);
     ranks: game.save.missionRanks,
   }),
 };
+(window as unknown as { bankdrillRuntime: unknown }).bankdrillRuntime = {
+  physics: () => ({
+    backend: game.physics.backend,
+    ready: game.physics.ready,
+    colliders: game.physics.colliderCount,
+  }),
+  renderer: () => game.rendererInfo,
+  assets: () => game.assets.results,
+};
