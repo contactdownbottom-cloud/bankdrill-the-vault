@@ -36,6 +36,8 @@ export type GameScreen =
   | 'mode'
   | 'character'
   | 'armory'
+  | 'inventory'
+  | 'progress'
   | 'briefing'
   | 'playing'
   | 'paused'
@@ -45,7 +47,8 @@ export type GameScreen =
   | 'missionSelect'
   | 'missionComplete'
   | 'missionFailed'
-  | 'campaignComplete';
+  | 'campaignComplete'
+  | 'roam-select';
 
 export interface Vec2 {
   x: number;
@@ -154,6 +157,8 @@ export interface SaveData {
   weather: WeatherKind;
   timeOfDay: number;
   lastMode: GameMode;
+  lastMissionId: number;
+  playTime: number;
 }
 
 export interface MissionDef {
@@ -285,6 +290,7 @@ export const DEFAULT_KEYBOARD: Record<string, string> = {
   shoulderAlt: 'AltLeft',
   cameraMode: 'KeyV',
   cinematicDrive: 'KeyT',
+  inventory: 'KeyI',
   ability: 'KeyX',
   mask: 'KeyG',
 };
@@ -303,6 +309,7 @@ export const DEFAULT_GAMEPAD: Record<string, number> = {
   ability: 5,
   shoulder: 14,
   cameraMode: 11,
+  inventory: 15,
 };
 
 export const MISSIONS: MissionDef[] = [

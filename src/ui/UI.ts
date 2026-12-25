@@ -29,11 +29,16 @@ import {
 } from '../characters/assets';
 import { INTRUDER_DEFS, type IntruderId } from '../missions/mission01/types';
 import { CameraSettingsMenu } from './CameraSettingsMenu';
+import { InventoryScreen } from './InventoryScreen';
+import { renderMissionResult } from './ResultsScreen';
 import { loadCameraSettings, type BankdrillCameraSettings } from '../game/BankdrillCameraSystem';
+import { campaignProgress, characterRole, maxArmor, maxHealth, type MissionResult } from '../core/Progression';
 
 export interface HudState {
   health: number;
+  maxHealth: number;
   armor: number;
+  maxArmor: number;
   ability: number;
   abilityName: string;
   weapon: string;
@@ -52,9 +57,11 @@ export interface HudState {
   ads: boolean;
   downed: boolean;
   score: number;
+  currency: number;
   glyphs: ButtonGlyphs;
   cameraLabel: string;
   cameraLabelP2: string;
+  backend: string;
   coop: boolean;
   character: FreeRoamCharacterId;
   partnerCharacter: FreeRoamCharacterId | null;
@@ -94,6 +101,12 @@ type UiHandler = {
   onMission01Confirm?: (character: CharacterId, coop: boolean) => void;
   onRetryMission?: () => void;
   onLaunchMission02?: () => void;
+  onNextMission?: () => void;
+  onOpenInventory?: () => void;
+  onOpenProgress?: () => void;
+  onInventoryBack?: () => void;
+  onProgressBack?: () => void;
+  onBuyUpgrade?: () => void;
 };
 
 export class UI {
@@ -106,6 +119,9 @@ export class UI {
   private m1Coop = false;
   cameraMenu: CameraSettingsMenu | null = null;
   private cameraSettings: BankdrillCameraSettings = loadCameraSettings();
+  private inventoryScreen: InventoryScreen | null = null;
+  private selectedMission = 1;
+  inventoryFromPause = false;
 
   constructor(root: HTMLElement, save: SaveData, handlers: UiHandler) {
     this.root = root;
@@ -117,18 +133,21 @@ export class UI {
   private mount(): void {
     this.root.innerHTML = `
       <div class="screen" id="screen-title">
-        <div class="panel">
+        <div class="panel title-panel">
           <div class="title-layout">
             <div>
               <div class="brand">Rochester, NY · Headquarters Defense</div>
               <h1>BANKDRILL</h1>
               <h2>THE VAULT</h2>
               <p class="sub">Third-person urban action across downtown Rochester and the underground vault complex.</p>
+              <div class="progress-strip" id="title-progress"></div>
               <div class="menu-col">
                 <button class="menu-btn" data-act="continue">Continue Campaign</button>
                 <button class="menu-btn" data-act="new">New Campaign</button>
                 <button class="menu-btn" data-act="coop">Local 2-Player Co-op</button>
                 <button class="menu-btn" data-act="roam">Free Roam Headquarters</button>
+                <button class="menu-btn" data-act="progress">Campaign Progress</button>
+                <button class="menu-btn" data-act="inventory">Inventory & Loadout</button>
                 <button class="menu-btn" data-act="settings">Settings</button>
                 <button class="menu-btn" data-act="camera-settings">Camera Settings</button>
               </div>
@@ -156,20 +175,24 @@ export class UI {
         <div class="panel">
           <div class="brand">Select Operative</div>
           <h2>Playable Guards</h2>
+          <p class="sub">Choose Guard One or Guard Two. Loadout, mask, and upgrades carry into every mission.</p>
           <div class="row">
-            <div class="card" data-char="guardOne">
+            <div class="card selected" data-char="guardOne">
               <div class="card-art">${characterPicture('guardOne', 'full', 'card-hero')}</div>
               <h3>Guard One</h3>
               <p class="muted">Athletic operative. Precision Focus and Tactical Dash. Optional balaclava. Pistol and SMG specialist.</p>
+              <div class="char-stats">Health 100 · Mobility high · Ability Precision Focus</div>
             </div>
             <div class="card" data-char="guardTwo">
               <div class="card-art">${characterPicture('guardTwo', 'full', 'card-hero')}</div>
               <h3>Guard Two</h3>
               <p class="muted">Heavy armored operative. Ballistic Shield Overdrive and Heavy Suppression. Signature gold AK-47.</p>
+              <div class="char-stats">Armor high · Suppression · Ability Shield Overdrive</div>
             </div>
           </div>
           <div class="row" style="margin-top:16px">
             <button class="menu-btn" data-act="to-armory">Armory / Loadout</button>
+            <button class="menu-btn" data-act="inventory">Inventory</button>
             <button class="menu-btn" data-act="to-briefing">Mission Select</button>
             <button class="menu-btn" data-act="char-back">Back</button>
           </div>
@@ -189,12 +212,37 @@ export class UI {
         </div>
       </div>
       <div class="screen hidden" id="screen-briefing">
-        <div class="panel">
+        <div class="panel mission-panel">
           <div class="brand">Vault Defense Campaign</div>
           <h2>Mission Select</h2>
-          <div class="menu-col" id="mission-list"></div>
-          <p class="muted" id="briefing-text"></p>
+          <div class="mission-layout">
+            <div class="mission-grid" id="mission-list"></div>
+            <div class="mission-brief">
+              <div class="stat-label" id="briefing-kicker">Mission 01</div>
+              <h3 id="briefing-title">The Headquarters Heist</h3>
+              <p class="muted" id="briefing-text"></p>
+              <ul class="brief-objectives" id="briefing-objectives"></ul>
+              <div class="debrief-grid" id="briefing-stats"></div>
+              <button class="menu-btn" data-act="launch-mission">Launch Mission</button>
+            </div>
+          </div>
           <button class="menu-btn" data-act="brief-back">Back</button>
+        </div>
+      </div>
+      <div class="screen hidden" id="screen-inventory">
+        <div class="panel inventory-panel">
+          <div class="brand">BANKDRILL Armory</div>
+          <h2>Inventory & Settings Loadout</h2>
+          <div id="inventory-body"></div>
+          <div class="panel-footer"><button class="menu-btn" data-act="inventory-back">Back</button></div>
+        </div>
+      </div>
+      <div class="screen hidden" id="screen-progress">
+        <div class="panel">
+          <div class="brand">Campaign Ledger</div>
+          <h2>Campaign Progress</h2>
+          <div id="progress-body"></div>
+          <button class="menu-btn" data-act="progress-back">Back</button>
         </div>
       </div>
       <div class="screen hidden" id="screen-settings">
@@ -218,6 +266,8 @@ export class UI {
           <h2>Paused</h2>
           <div class="menu-col">
             <button class="menu-btn" data-act="resume">Resume</button>
+            <button class="menu-btn" data-act="inventory">Inventory & Loadout</button>
+            <button class="menu-btn" data-act="progress">Campaign Progress</button>
             <button class="menu-btn" data-act="settings">Settings</button>
             <button class="menu-btn" data-act="camera-settings">Camera Settings</button>
             <button class="menu-btn" data-act="quit">Return to Title</button>
@@ -232,6 +282,8 @@ export class UI {
           <div id="debrief-body"></div>
           <div class="row" style="margin-top:16px">
             <button class="menu-btn hidden" id="btn-mission-02" data-act="mission-02">Launch Mission 02</button>
+            <button class="menu-btn hidden" id="btn-next-mission" data-act="next-mission">Next Mission</button>
+            <button class="menu-btn" data-act="progress">Campaign Progress</button>
             <button class="menu-btn" data-act="quit">Return to HQ / Menu</button>
           </div>
         </div>
@@ -241,8 +293,20 @@ export class UI {
           <h2>Mission Failed</h2>
           <p class="muted" id="failed-text"></p>
           <div class="row">
-            <button class="menu-btn hidden" id="btn-retry-m1" data-act="retry-mission">Retry Mission 01</button>
+            <button class="menu-btn" id="btn-retry-m1" data-act="retry-mission">Retry Mission</button>
             <button class="menu-btn" data-act="quit">Main Menu</button>
+          </div>
+        </div>
+      </div>
+      <div class="screen hidden" id="screen-campaign-complete">
+        <div class="panel">
+          <div class="brand">Vault Defense Campaign</div>
+          <h2>Campaign Complete</h2>
+          <p class="muted" id="campaign-complete-text">BANKDRILL Headquarters and the underground vault are secure.</p>
+          <div id="campaign-complete-body"></div>
+          <div class="row" style="margin-top:16px">
+            <button class="menu-btn" data-act="progress">Campaign Progress</button>
+            <button class="menu-btn" data-act="quit">Return to Title</button>
           </div>
         </div>
       </div>
@@ -307,19 +371,22 @@ export class UI {
               </div>
             </div>
           </div>
-          <div class="stat-label">Health</div>
+          <div class="vital-row"><div class="stat-label">Health</div><div class="vital-num" id="hud-hp-num">100</div></div>
           <div class="bar hp"><span id="hud-hp"></span></div>
-          <div class="stat-label">Armor</div>
+          <div class="vital-row"><div class="stat-label">Armor</div><div class="vital-num" id="hud-armor-num">40</div></div>
           <div class="bar armor"><span id="hud-armor"></span></div>
-          <div class="stat-label" id="hud-ability-name">Ability</div>
+          <div class="vital-row"><div class="stat-label" id="hud-ability-name">Ability</div><div class="vital-num" id="hud-ability-num">100%</div></div>
           <div class="bar ability"><span id="hud-ability"></span></div>
         </div>
         <div class="hud-tr">
           <div class="fps" id="hud-fps">60 FPS</div>
+          <div class="stat-label" id="hud-backend">AABB · WebGL 2</div>
           <div class="stat-label" id="hud-weather">Rain · Night</div>
           <div class="stat-value" id="hud-score">0</div>
+          <div class="stat-label" id="hud-cash">$0</div>
           <div class="camera-chip" id="hud-camera">Standard Third-Person · Right Shoulder</div>
           <button class="menu-btn hud-settings-btn interactive" data-act="camera-settings" type="button">Camera</button>
+          <button class="menu-btn hud-settings-btn interactive" data-act="inventory" type="button">Inventory</button>
         </div>
         <div class="hud-tc">
           <div class="objective">
@@ -361,6 +428,7 @@ export class UI {
             <span id="hud-prompt-text"></span>
           </div>
         </div>
+        <div class="downed-banner hidden" id="hud-downed">DOWNED — hold for revive</div>
         <div class="crosshair" id="crosshair"></div>
         <div class="hitmarker" id="hitmarker"></div>
         <div class="wheel hidden" id="weapon-wheel"></div>
@@ -376,7 +444,7 @@ export class UI {
     `;
 
     this.hud = this.root.querySelector('#hud')!;
-    for (const id of ['title', 'character', 'armory', 'briefing', 'settings', 'camera-settings', 'pause', 'complete', 'failed', 'm1-select', 'roam-select']) {
+    for (const id of ['title', 'character', 'armory', 'inventory', 'progress', 'briefing', 'settings', 'camera-settings', 'pause', 'complete', 'failed', 'campaign-complete', 'm1-select', 'roam-select']) {
       this.screens[id] = this.root.querySelector(`#screen-${id}`)!;
     }
     this.m1Character = 'guardOne';
@@ -414,6 +482,12 @@ export class UI {
     this.buildCineIntruders();
     this.buildCineCivilians();
     this.buildRoamSelect();
+    this.buildTitleProgress();
+    this.buildProgress();
+    this.mountInventory();
+    this.root.querySelectorAll('[data-char]').forEach((c) => {
+      c.classList.toggle('selected', (c as HTMLElement).dataset.char === this.save.selectedCharacter);
+    });
   }
 
   show(screen: string | null): void {
@@ -426,6 +500,10 @@ export class UI {
     }
     if (screen === 'cinematic') {
       this.root.querySelector('#cinematic-overlay')?.classList.remove('hidden');
+      return;
+    }
+    if (screen === 'campaignComplete') {
+      this.screens['campaign-complete']?.classList.remove('hidden');
       return;
     }
     if (screen && this.screens[screen]) this.screens[screen].classList.remove('hidden');
@@ -466,11 +544,41 @@ export class UI {
     (this.root.querySelector('#complete-text') as HTMLElement).textContent = text;
     (this.root.querySelector('#debrief-body') as HTMLElement).innerHTML = '';
     this.root.querySelector('#btn-mission-02')?.classList.add('hidden');
+    this.root.querySelector('#btn-next-mission')?.classList.add('hidden');
   }
 
   setFailed(text: string): void {
     (this.root.querySelector('#failed-text') as HTMLElement).textContent = text;
-    this.root.querySelector('#btn-retry-m1')?.classList.add('hidden');
+    this.root.querySelector('#btn-retry-m1')?.classList.remove('hidden');
+  }
+
+  setMissionResult(result: MissionResult): void {
+    if (result.success) {
+      (this.root.querySelector('#debrief-body') as HTMLElement).innerHTML = renderMissionResult(result);
+      (this.root.querySelector('#complete-text') as HTMLElement).textContent =
+        `${result.title} secured. Rank ${result.rank}. Currency +$${result.currencyAwarded}.`;
+      this.root.querySelector('#btn-mission-02')?.classList.toggle('hidden', result.missionId !== 1);
+      const nextBtn = this.root.querySelector('#btn-next-mission') as HTMLElement | null;
+      if (nextBtn) {
+        nextBtn.classList.toggle('hidden', !result.unlockedNext);
+        nextBtn.textContent = result.unlockedNext ? `Launch Mission ${String(result.unlockedNext).padStart(2, '0')}` : 'Next Mission';
+      }
+    } else {
+      (this.root.querySelector('#failed-text') as HTMLElement).textContent = result.reason ?? 'The defense team failed.';
+      this.root.querySelector('#btn-retry-m1')?.classList.remove('hidden');
+    }
+  }
+
+  setCampaignComplete(): void {
+    const progress = campaignProgress(this.save);
+    (this.root.querySelector('#campaign-complete-body') as HTMLElement).innerHTML = `
+      <div class="debrief-grid">
+        <div><div class="stat-label">Missions Cleared</div><div class="stat-value">${progress.completed} / ${progress.total}</div></div>
+        <div><div class="stat-label">Career Score</div><div class="stat-value">${progress.bestScore}</div></div>
+        <div><div class="stat-label">Currency</div><div class="stat-value">$${this.save.currency}</div></div>
+        <div><div class="stat-label">Operative</div><div class="stat-value">${CHARACTER_ASSETS[this.save.selectedCharacter].name}</div></div>
+      </div>
+    `;
   }
 
   setMission01Debrief(debrief: {
@@ -579,9 +687,15 @@ export class UI {
   }
 
   updateHud(state: HudState): void {
-    (this.root.querySelector('#hud-hp') as HTMLElement).style.width = `${Math.max(0, state.health)}%`;
-    (this.root.querySelector('#hud-armor') as HTMLElement).style.width = `${Math.max(0, state.armor)}%`;
+    const hpPct = state.maxHealth > 0 ? (state.health / state.maxHealth) * 100 : 0;
+    const armorPct = state.maxArmor > 0 ? (state.armor / state.maxArmor) * 100 : 0;
+    (this.root.querySelector('#hud-hp') as HTMLElement).style.width = `${Math.max(0, hpPct)}%`;
+    (this.root.querySelector('#hud-armor') as HTMLElement).style.width = `${Math.max(0, armorPct)}%`;
     (this.root.querySelector('#hud-ability') as HTMLElement).style.width = `${Math.max(0, state.ability)}%`;
+    (this.root.querySelector('#hud-hp-num') as HTMLElement).textContent = `${Math.max(0, Math.round(state.health))} / ${state.maxHealth}`;
+    (this.root.querySelector('#hud-armor-num') as HTMLElement).textContent = `${Math.max(0, Math.round(state.armor))} / ${state.maxArmor}`;
+    (this.root.querySelector('#hud-ability-num') as HTMLElement).textContent = `${Math.round(state.ability)}%`;
+    this.root.querySelector('#hud-hp')?.parentElement?.classList.toggle('low', hpPct < 30);
     (this.root.querySelector('#hud-ability-name') as HTMLElement).textContent = state.abilityName;
     (this.root.querySelector('#hud-weapon') as HTMLElement).textContent = state.weapon;
     (this.root.querySelector('#hud-ammo') as HTMLElement).textContent = state.weapon === 'Unarmed' ? '—' : `${state.mag} / ${state.reserve}`;
@@ -598,8 +712,14 @@ export class UI {
     const s = Math.floor(state.timer % 60);
     (this.root.querySelector('#hud-timer') as HTMLElement).textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     (this.root.querySelector('#hud-fps') as HTMLElement).textContent = `${state.fps.toFixed(0)} FPS · ${state.frameMs.toFixed(1)} ms`;
+    const backend = this.root.querySelector('#hud-backend');
+    if (backend) backend.textContent = state.backend;
     (this.root.querySelector('#hud-weather') as HTMLElement).textContent = `${state.weather} · ${state.timeName}`;
+    this.hud.classList.toggle('coop', state.coop);
     (this.root.querySelector('#hud-score') as HTMLElement).textContent = String(state.score);
+    const cash = this.root.querySelector('#hud-cash');
+    if (cash) cash.textContent = `$${state.currency}`;
+    this.root.querySelector('#hud-downed')?.classList.toggle('hidden', !state.downed);
     const prompt = this.root.querySelector('#hud-prompt') as HTMLElement;
     const promptText = this.root.querySelector('#hud-prompt-text') as HTMLElement;
     const promptPortrait = this.root.querySelector('#hud-prompt-portrait') as HTMLImageElement;
@@ -616,7 +736,7 @@ export class UI {
     const hit = this.root.querySelector('#hitmarker') as HTMLElement;
     hit.classList.toggle('show', state.hit);
     (this.root.querySelector('#hud-controls') as HTMLElement).textContent =
-      `${state.glyphs.aim} Aim  ${state.glyphs.fire} Fire  ${state.glyphs.interact} Interact  ${state.glyphs.jump} Jump  ${state.glyphs.crouch} Crouch  ${state.glyphs.wheel} Wheel  ${state.glyphs.cameraMode} Cam  ${state.glyphs.shoulder} Shoulder  ${state.glyphs.melee} Melee`;
+      `${state.glyphs.aim} Aim  ${state.glyphs.fire} Fire  ${state.glyphs.interact} Interact  ${state.glyphs.jump} Jump  ${state.glyphs.crouch} Crouch  ${state.glyphs.wheel} Wheel  ${state.glyphs.cameraMode} Cam  ${state.glyphs.shoulder} Shoulder  ${state.glyphs.melee} Melee  ${state.glyphs.inventory} Inventory`;
     const camChip = this.root.querySelector('#hud-camera');
     if (camChip) camChip.textContent = state.cameraLabel;
     const camChipP2 = this.root.querySelector('#hud-camera-p2');
@@ -626,7 +746,8 @@ export class UI {
     p2.classList.toggle('hidden', !state.coop);
     split.classList.toggle('hidden', !state.coop);
     if (state.coop && state.p2) {
-      (this.root.querySelector('#hud-p2-hp') as HTMLElement).style.width = `${state.p2.health}%`;
+      const p2Max = state.maxHealth;
+      (this.root.querySelector('#hud-p2-hp') as HTMLElement).style.width = `${Math.max(0, (state.p2.health / p2Max) * 100)}%`;
       (this.root.querySelector('#hud-p2-ammo') as HTMLElement).textContent = `${state.p2.weapon}  ${state.p2.mag}/${state.p2.reserve}`;
     }
     this.setHudPortrait('#hud-badge-p1', state.character);
@@ -667,6 +788,62 @@ export class UI {
     this.buildArmory();
     this.buildSettings();
     this.mountCameraSettings(this.cameraSettings);
+    this.buildTitleProgress();
+    this.buildProgress();
+    this.mountInventory();
+    this.root.querySelectorAll('[data-char]').forEach((c) => {
+      c.classList.toggle('selected', (c as HTMLElement).dataset.char === this.save.selectedCharacter);
+    });
+  }
+
+  mountInventory(): void {
+    this.inventoryScreen = new InventoryScreen(this.root, this.save, {
+      onChange: () => this.handlers.onArmoryChange(),
+      onSelectCharacter: (id) => this.handlers.onSelectCharacter(id),
+    });
+    this.inventoryScreen.render();
+  }
+
+  private buildTitleProgress(): void {
+    const el = this.root.querySelector('#title-progress');
+    if (!el) return;
+    const progress = campaignProgress(this.save);
+    el.innerHTML = `
+      <div><span>Campaign</span><strong>${progress.completed} / ${progress.total}</strong></div>
+      <div><span>Unlocked</span><strong>Mission ${String(progress.unlocked).padStart(2, '0')}</strong></div>
+      <div><span>Currency</span><strong>$${this.save.currency}</strong></div>
+      <div><span>Operative</span><strong>${CHARACTER_ASSETS[this.save.selectedCharacter].name}</strong></div>
+    `;
+  }
+
+  private buildProgress(): void {
+    const el = this.root.querySelector('#progress-body');
+    if (!el) return;
+    const progress = campaignProgress(this.save);
+    el.innerHTML = `
+      <div class="debrief-grid">
+        <div><div class="stat-label">Completion</div><div class="stat-value">${progress.percent}%</div></div>
+        <div><div class="stat-label">Missions Cleared</div><div class="stat-value">${progress.completed} / ${progress.total}</div></div>
+        <div><div class="stat-label">Career Score</div><div class="stat-value">${progress.bestScore}</div></div>
+        <div><div class="stat-label">Currency</div><div class="stat-value">$${this.save.currency}</div></div>
+        <div><div class="stat-label">Max Health</div><div class="stat-value">${maxHealth(this.save)}</div></div>
+        <div><div class="stat-label">Max Armor</div><div class="stat-value">${maxArmor(this.save)}</div></div>
+      </div>
+      <div class="progress-bar"><span style="width:${progress.percent}%"></span></div>
+      <div class="mission-grid progress-grid">
+        ${MISSIONS.map((m, i) => {
+          const done = this.save.campaignCompleted.includes(m.id);
+          const locked = m.id > this.save.campaignUnlocked;
+          return `<div class="mission-card ${locked ? 'locked' : ''} ${done ? 'done' : ''}">
+            <div class="stat-label">Mission ${String(m.id).padStart(2, '0')}</div>
+            <h3>${m.title}</h3>
+            <p class="muted">${m.location}</p>
+            <div class="char-stats">${locked ? 'LOCKED' : done ? `CLEARED · Rank ${progress.ranks[i]} · Best ${this.save.scores[m.key] ?? 0}` : 'AVAILABLE'}</div>
+          </div>`;
+        }).join('')}
+      </div>
+      <p class="muted">Achievements: ${this.save.achievements.length ? this.save.achievements.join(', ') : 'None yet'}</p>
+    `;
   }
 
   mountCameraSettings(settings: BankdrillCameraSettings): void {
@@ -720,7 +897,21 @@ export class UI {
       const open = !!stances && !stances.classList.contains('hidden');
       this.handlers.onArmoryPreview?.(open);
     }
-    if (act === 'to-briefing') this.show('briefing');
+    if (act === 'inventory') {
+      this.mountInventory();
+      this.handlers.onOpenInventory?.();
+    }
+    if (act === 'inventory-back') this.handlers.onInventoryBack?.();
+    if (act === 'progress') {
+      this.buildProgress();
+      this.handlers.onOpenProgress?.();
+    }
+    if (act === 'progress-back') this.handlers.onProgressBack?.();
+    if (act === 'to-briefing') {
+      this.buildMissions();
+      this.show('briefing');
+    }
+    if (act === 'launch-mission') this.handlers.onStartMission(this.selectedMission);
     if (act === 'armory-back') {
       this.root.querySelector('#armory-stances')?.classList.add('hidden');
       this.handlers.onArmoryPreview?.(false);
@@ -740,23 +931,52 @@ export class UI {
     if (act === 'm1-confirm') this.handlers.onMission01Confirm?.(this.m1Character, this.m1Coop);
     if (act === 'retry-mission') this.handlers.onRetryMission?.();
     if (act === 'mission-02') this.handlers.onLaunchMission02?.();
+    if (act === 'next-mission') this.handlers.onNextMission?.();
   }
 
   private buildMissions(): void {
     const list = this.root.querySelector('#mission-list')!;
     list.innerHTML = '';
-    for (const m of MISSIONS) {
-      const btn = document.createElement('button');
-      btn.className = 'menu-btn';
-      const locked = m.id > this.save.campaignUnlocked;
-      btn.textContent = `${m.id}. ${m.title}${locked ? '  [LOCKED]' : ''}${this.save.campaignCompleted.includes(m.id) ? '  ✓' : ''}`;
-      btn.disabled = locked;
-      btn.addEventListener('click', () => {
-        (this.root.querySelector('#briefing-text') as HTMLElement).textContent = `${m.location} — ${m.briefing}`;
-        if (!locked) this.handlers.onStartMission(m.id);
-      });
-      list.appendChild(btn);
+    if (!MISSIONS.some((m) => m.id === this.selectedMission && m.id <= this.save.campaignUnlocked)) {
+      this.selectedMission = Math.min(this.save.campaignUnlocked, 10);
     }
+    for (const m of MISSIONS) {
+      const locked = m.id > this.save.campaignUnlocked;
+      const done = this.save.campaignCompleted.includes(m.id);
+      const card = document.createElement('button');
+      card.className = `mission-card ${locked ? 'locked' : ''} ${done ? 'done' : ''} ${m.id === this.selectedMission ? 'selected' : ''}`;
+      card.disabled = locked;
+      card.innerHTML = `
+        <div class="stat-label">Mission ${String(m.id).padStart(2, '0')}</div>
+        <h3>${m.title}</h3>
+        <p class="muted">${m.location}</p>
+        <div class="char-stats">${locked ? 'LOCKED' : done ? `CLEARED · Rank ${this.save.missionRanks[m.key] ?? 'C'}` : 'READY'}</div>
+      `;
+      card.addEventListener('click', () => {
+        if (locked) return;
+        this.selectedMission = m.id;
+        this.buildMissions();
+        this.renderBriefing(m.id);
+      });
+      list.appendChild(card);
+    }
+    this.renderBriefing(this.selectedMission);
+  }
+
+  private renderBriefing(id: number): void {
+    const m = MISSIONS.find((mission) => mission.id === id) ?? MISSIONS[0];
+    (this.root.querySelector('#briefing-kicker') as HTMLElement).textContent = `Mission ${String(m.id).padStart(2, '0')} · ${m.location}`;
+    (this.root.querySelector('#briefing-title') as HTMLElement).textContent = m.title;
+    (this.root.querySelector('#briefing-text') as HTMLElement).textContent = m.briefing;
+    (this.root.querySelector('#briefing-objectives') as HTMLElement).innerHTML = m.objectives.map((o) => `<li>${o}</li>`).join('');
+    (this.root.querySelector('#briefing-stats') as HTMLElement).innerHTML = `
+      <div><div class="stat-label">Time Limit</div><div class="stat-value">${Math.floor(m.timeLimit / 60)}:${String(m.timeLimit % 60).padStart(2, '0')}</div></div>
+      <div><div class="stat-label">Best Score</div><div class="stat-value">${this.save.scores[m.key] ?? 0}</div></div>
+      <div><div class="stat-label">Best Rank</div><div class="stat-value">${this.save.missionRanks[m.key] ?? '—'}</div></div>
+      <div><div class="stat-label">Operative</div><div class="stat-value">${CHARACTER_ASSETS[this.save.selectedCharacter].name}</div></div>
+    `;
+    const launch = this.root.querySelector('[data-act="launch-mission"]') as HTMLButtonElement | null;
+    if (launch) launch.disabled = m.id > this.save.campaignUnlocked;
   }
 
   private buildArmory(): void {
@@ -770,7 +990,7 @@ export class UI {
         <div class="armory-copy">
           ${characterPicture(id, 'portrait', 'armory-portrait')}
           <h3>${CHARACTER_ASSETS[id].name}</h3>
-          <p class="muted">${id === 'guardOne' ? 'Official Guard One render. Optional balaclava remains available in the loadout.' : 'Official Guard Two render. Heavy tactical kit with the signature gold AK-47.'}</p>
+          <p class="muted">${characterRole(id)} Official render. Optional balaclava remains available in the loadout.</p>
         </div>
       `;
     }

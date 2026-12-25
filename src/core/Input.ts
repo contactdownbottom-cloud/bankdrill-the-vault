@@ -22,6 +22,7 @@ export interface PlayerInput {
   shoulder: boolean;
   cameraMode: boolean;
   cinematicDrive: boolean;
+  inventory: boolean;
   ability: boolean;
   weaponSlot: number;
   scroll: number;
@@ -44,6 +45,7 @@ export interface ButtonGlyphs {
   cameraMode: string;
   shoulder: string;
   cinematicDrive: string;
+  inventory: string;
 }
 
 const XBOX_GLYPHS: ButtonGlyphs = {
@@ -63,6 +65,7 @@ const XBOX_GLYPHS: ButtonGlyphs = {
   cameraMode: 'RS',
   shoulder: 'D-Left',
   cinematicDrive: 'RS',
+  inventory: 'D-Right',
 };
 
 const PS_GLYPHS: ButtonGlyphs = {
@@ -82,6 +85,7 @@ const PS_GLYPHS: ButtonGlyphs = {
   cameraMode: 'R3',
   shoulder: 'D-Left',
   cinematicDrive: 'R3',
+  inventory: 'D-Right',
 };
 
 const KB_GLYPHS: ButtonGlyphs = {
@@ -101,6 +105,7 @@ const KB_GLYPHS: ButtonGlyphs = {
   cameraMode: 'V',
   shoulder: 'Alt / Z',
   cinematicDrive: 'T',
+  inventory: 'I',
 };
 
 function emptyInput(): PlayerInput {
@@ -124,6 +129,7 @@ function emptyInput(): PlayerInput {
     shoulder: false,
     cameraMode: false,
     cinematicDrive: false,
+    inventory: false,
     ability: false,
     weaponSlot: 0,
     scroll: 0,
@@ -288,6 +294,7 @@ export class InputManager {
     out.shoulder = just(map.shoulder) || just(8);
     out.cameraMode = just(map.cameraMode ?? 11);
     out.cinematicDrive = just(map.cameraMode ?? 11);
+    out.inventory = just(map.inventory ?? 15);
     out.vehicle = just(map.interact);
 
     const wheelDown = pressed(map.wheel);
@@ -331,6 +338,7 @@ export class InputManager {
     out.shoulder = out.shoulder || this.justPressed.has('shoulder') || this.justPressed.has('shoulderAlt') || this.justPressed.has('shoulderAltRight');
     out.cameraMode = out.cameraMode || this.justPressed.has('cameraMode');
     out.cinematicDrive = out.cinematicDrive || this.justPressed.has('cinematicDrive');
+    out.inventory = out.inventory || this.justPressed.has('inventory');
     out.ability = out.ability || this.justPressed.has('ability');
     if (this.justPressed.has('weapon1')) out.weaponSlot = 1;
     if (this.justPressed.has('weapon2')) out.weaponSlot = 2;
@@ -360,6 +368,7 @@ export class InputManager {
     mark('shoulderAltRight', 'AltRight');
     mark('cameraMode', k.cameraMode ?? 'KeyV');
     mark('cinematicDrive', k.cinematicDrive ?? 'KeyT');
+    mark('inventory', k.inventory ?? 'KeyI');
     mark('ability', k.ability);
     mark('weapon1', k.weapon1);
     mark('weapon2', k.weapon2);
