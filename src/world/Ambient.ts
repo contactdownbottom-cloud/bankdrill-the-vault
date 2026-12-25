@@ -49,7 +49,7 @@ export class AmbientLife {
       });
     }
     for (let i = 0; i < 10; i++) {
-      const rig = createHumanoid('civilian', mats);
+      const rig = createHumanoid(i % 2 === 0 ? 'civilianWoman' : 'civilianMan', mats);
       this.group.add(rig.root);
       this.walkers.push({
         rig,

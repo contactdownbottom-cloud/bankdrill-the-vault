@@ -61,6 +61,7 @@ export function defaultSave(): SaveData {
     missionRanks: {},
     achievements: [],
     selectedCharacter: 'guardOne',
+    freeRoamCharacter: 'guardOne',
     loadouts: {
       guardOne: defaultLoadout('guardOne'),
       guardTwo: defaultLoadout('guardTwo'),

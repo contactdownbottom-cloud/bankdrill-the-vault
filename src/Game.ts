@@ -9,6 +9,7 @@ import {
   type AnimState,
   type CharacterId,
   type EnemyKind,
+  type FreeRoamCharacterId,
   type GameMode,
   type GameScreen,
   type MissionDef,
@@ -60,7 +61,9 @@ interface WeaponState {
 
 interface Actor {
   index: number;
-  character: CharacterId;
+  character: FreeRoamCharacterId;
+  actionHold: number;
+  actionAnim: AnimState;
   rig: HumanoidRig;
   pos: THREE.Vector3;
   vel: THREE.Vector3;
@@ -157,7 +160,15 @@ export class Game {
   lastTime = 0;
   lastFrame = performance.now();
   playerLight!: THREE.PointLight;
+  cineLight!: THREE.PointLight;
   settingsFromPause = false;
+  armoryPreviewOpen = false;
+  armoryPreviewAction: AnimState = 'idle';
+  armoryPreviewTime = 0;
+  armoryPreviewRig: HumanoidRig | null = null;
+  armoryPreviewRenderer: THREE.WebGLRenderer | null = null;
+  armoryPreviewScene = new THREE.Scene();
+  armoryPreviewCamera = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
   appliedQualityKey = '';
   mission01Manager!: Mission01Manager;
   mission01!: Mission01GameMode;
@@ -194,8 +205,11 @@ export class Game {
     this.effects = new EffectsPool(this.scene);
     this.vehicle = new ArmoredVehicle(this.mats, this.world.vehicleSpawn);
     this.scene.add(this.vehicle.group);
-    this.playerLight = new THREE.PointLight(0xffe2b8, 16, 16, 2);
+    this.playerLight = new THREE.PointLight(0xf4f1ea, 5.2, 14, 2);
     this.scene.add(this.playerLight);
+    this.cineLight = new THREE.PointLight(0xdde6f4, 10, 16, 2);
+    this.cineLight.position.set(0, 3.2, -16);
+    this.scene.add(this.cineLight);
 
     this.cameraSettings = loadCameraSettings();
     this.syncControlsFromCamera();
@@ -205,7 +219,12 @@ export class Game {
       onNewCampaign: () => this.beginSelect('campaign', true),
       onContinue: () => this.continueCampaign(),
       onCoop: () => this.beginSelect('coop', false),
-      onFreeRoam: () => this.startFreeRoam(),
+      onFreeRoam: () => this.openFreeRoamSelect(),
+      onSelectFreeRoam: (id) => {
+        this.save.freeRoamCharacter = id;
+        writeSave(this.save);
+      },
+      onStartFreeRoam: () => this.startFreeRoam(),
       onSettings: () => this.openSettings(),
       onCameraSettings: () => this.openCameraSettings(),
       onCameraSettingsBack: () => this.closeCameraSettings(),
@@ -214,12 +233,17 @@ export class Game {
         this.save.selectedCharacter = id;
         writeSave(this.save);
         this.ui.refreshLists();
+        if (this.armoryPreviewOpen) this.rebuildArmoryPreviewRig();
       },
       onStartMission: (id) => this.startMission(id),
       onResume: () => this.resume(),
       onQuitToTitle: () => this.toTitle(),
       onSaveSettings: () => this.applySettings(),
       onArmoryChange: () => writeSave(this.save),
+      onArmoryPreview: (open) => this.setArmoryPreview(open),
+      onPreviewAction: (action) => {
+        this.armoryPreviewAction = action;
+      },
       onSettingsBack: () => this.closeSettings(),
       onSkipCinematic: () => this.mission01.skipCut(),
       onSkipAllCinematic: () => this.mission01.skipAllCuts(),
@@ -291,6 +315,13 @@ export class Game {
     this.screen = 'character';
     this.ui.refreshLists();
     this.ui.show('character');
+  }
+
+  private openFreeRoamSelect(): void {
+    void this.audio.unlock();
+    this.audio.ui();
+    this.screen = 'character';
+    this.ui.showRoamSelect();
   }
 
   private continueCampaign(): void {
@@ -462,10 +493,12 @@ export class Game {
 
   private spawnSession(spawn: { x: number; y: number; z: number }, partner: { x: number; y: number; z: number }): void {
     this.clearActors();
-    const p1Char = this.save.selectedCharacter;
-    const p2Char: CharacterId = p1Char === 'guardOne' ? 'guardTwo' : 'guardOne';
+    const p1Char: FreeRoamCharacterId = this.freeRoam ? this.save.freeRoamCharacter : this.save.selectedCharacter;
+    const p2Char: CharacterId = this.save.selectedCharacter === 'guardOne' ? 'guardTwo' : 'guardOne';
     this.players = [this.makeActor(0, p1Char, spawn)];
-    if (this.mode === 'coop') this.players.push(this.makeActor(1, p2Char, partner));
+    if (this.freeRoam) {
+      this.partner = null;
+    } else if (this.mode === 'coop') this.players.push(this.makeActor(1, p2Char, partner));
     else this.partner = this.makeActor(1, p2Char, partner);
     this.vehicle.position.copy(this.world.vehicleSpawn);
     this.vehicle.speed = 0;
@@ -478,8 +511,9 @@ export class Game {
     this.cameras[1].applySettings({ ...this.cameraSettings });
   }
 
-  private makeActor(index: number, character: CharacterId, spawn: { x: number; y: number; z: number }): Actor {
-    const load = this.save.loadouts[character];
+  private makeActor(index: number, character: FreeRoamCharacterId, spawn: { x: number; y: number; z: number }): Actor {
+    const guard = character === 'guardOne' || character === 'guardTwo';
+    const load = guard ? this.save.loadouts[character] : this.freeRoamLoadout(character);
     const rig = createHumanoid(character, this.mats, { maskOn: load.maskOn });
     this.scene.add(rig.root);
     const primary = this.makeWeapon(load.primary);
@@ -488,6 +522,8 @@ export class Game {
     const actor: Actor = {
       index,
       character,
+      actionHold: 0,
+      actionAnim: 'idle',
       rig,
       pos: new THREE.Vector3(spawn.x, spawn.y, spawn.z),
       vel: new THREE.Vector3(),
@@ -513,9 +549,19 @@ export class Game {
       hitFlash: 0,
       footTimer: 0,
     };
-    attachWeapon(rig, createWeaponMesh(actor.weapons[0].id, this.mats));
+    if (character !== 'civilianMan' && character !== 'civilianWoman') {
+      attachWeapon(rig, createWeaponMesh(actor.weapons[0].id, this.mats));
+    }
     this.syncActor(actor);
     return actor;
+  }
+
+  private freeRoamLoadout(character: FreeRoamCharacterId): { primary: WeaponId; secondary: WeaponId; maskOn: boolean } {
+    if (character === 'breacher') return { primary: 'shotgun', secondary: 'pistol', maskOn: true };
+    if (character === 'enforcer') return { primary: 'marksman', secondary: 'smg', maskOn: true };
+    if (character === 'hacker') return { primary: 'smg', secondary: 'pistol', maskOn: true };
+    if (character === 'scout') return { primary: 'pistol', secondary: 'smg', maskOn: true };
+    return { primary: 'pistol', secondary: 'pistol', maskOn: false };
   }
 
   private makeWeapon(id: WeaponId): WeaponState {
@@ -802,8 +848,15 @@ export class Game {
     this.vehicle.setHeadlights(this.weather.timeOfDay > 0.75 || this.weather.timeOfDay < 0.25);
 
     if (this.players[0]) {
-      this.playerLight.position.set(this.players[0].pos.x, this.players[0].pos.y + 2.4, this.players[0].pos.z);
+      const cam = this.cameras[0];
+      this.playerLight.position.set(
+        this.players[0].pos.x + Math.sin(cam.yaw) * 0.55,
+        this.players[0].pos.y + 2.45,
+        this.players[0].pos.z + Math.cos(cam.yaw) * 0.55,
+      );
     }
+    this.cineLight.intensity = this.mission01.inCinematic ? 10 : 0;
+    this.updateArmoryPreview(dt);
     if (this.screen === 'playing') this.save.playTime += dt;
     if (this.screen === 'playing' && this.mission01.phase !== 'failure') this.updatePlay(dt, elapsed);
     else if (this.mission01.inCinematic || this.mission01.phase === 'failure') {
@@ -886,6 +939,7 @@ export class Game {
   private updatePlayer(actor: Actor, input: PlayerInput, cam: BankdrillCameraSystem, dt: number): void {
     actor.animTime += dt;
     actor.hitFlash = Math.max(0, actor.hitFlash - dt);
+    actor.actionHold = Math.max(0, actor.actionHold - dt);
     actor.ability = Math.min(1, actor.ability + dt * 0.08);
     actor.abilityActive = Math.max(0, actor.abilityActive - dt);
     const weapon = actor.weapons[actor.slot];
@@ -944,8 +998,12 @@ export class Game {
     if (wish.lengthSq() > 0.01) actor.yaw = Math.atan2(wish.x, wish.z);
 
     if (input.jump && actor.grounded) {
-      actor.vel.y = 7.2;
+      actor.vel.y = this.nearMantle(actor) ? 6.4 : 7.2;
       actor.grounded = false;
+      if (this.nearMantle(actor)) {
+        actor.actionAnim = 'mantle';
+        actor.actionHold = 0.45;
+      }
     }
     actor.vel.y -= 18 * dt;
     const height = actor.crouch ? 1.2 : 1.75;
@@ -958,11 +1016,15 @@ export class Game {
       actor.grounded = true;
     } else actor.grounded = false;
 
-    if (actor.pos.y < gy + 0.4 && this.nearMantle(actor)) actor.anim = 'climb';
+    if (actor.actionHold > 0) actor.anim = actor.actionAnim;
+    else if (!actor.grounded && this.nearMantle(actor)) actor.anim = actor.actionAnim === 'mantle' ? 'mantle' : 'climb';
     else if (!actor.grounded) actor.anim = 'jump';
+    else if (actor.hitFlash > 0) actor.anim = 'hit';
     else if (weapon.reloading > 0) actor.anim = 'reload';
     else if (input.fire) actor.anim = 'fire';
+    else if (actor.crouch && actor.aiming && this.nearMantle(actor)) actor.anim = 'peek';
     else if (actor.aiming) actor.anim = 'aim';
+    else if (actor.crouch && this.nearMantle(actor)) actor.anim = 'cover';
     else if (actor.crouch) actor.anim = 'crouch';
     else if (actor.sprint && wish.lengthSq() > 0.1) actor.anim = 'sprint';
     else if (wish.lengthSq() > 0.1) actor.anim = 'walk';
@@ -1037,6 +1099,7 @@ export class Game {
   }
 
   private tryFire(actor: Actor, cam: BankdrillCameraSystem): void {
+    if (actor.character === 'civilianMan' || actor.character === 'civilianWoman') return;
     const w = actor.weapons[actor.slot];
     const def = WEAPONS[w.id];
     if (w.cooldown > 0 || w.mag <= 0) {
@@ -1172,6 +1235,8 @@ export class Game {
 
   private melee(actor: Actor): void {
     actor.anim = 'melee';
+    actor.actionAnim = 'melee';
+    actor.actionHold = 0.48;
     this.cameras[actor.index]?.addTrauma(0.22);
     this.input.rumble(actor.index, 0.45, 0.35, 90);
     for (const e of this.enemies) {
@@ -1195,6 +1260,7 @@ export class Game {
   }
 
   private activateAbility(actor: Actor): void {
+    if (actor.character !== 'guardOne' && actor.character !== 'guardTwo') return;
     if (actor.ability < 1) return;
     actor.ability = 0;
     if (actor.character === 'guardOne') {
@@ -1209,11 +1275,20 @@ export class Game {
     this.ui.toast(actor.character === 'guardOne' ? 'Precision Focus / Tactical Dash' : 'Ballistic Shield / Heavy Suppression');
   }
 
+  private holdAction(actor: Actor, anim: AnimState, seconds = 0.7): void {
+    actor.anim = anim;
+    actor.actionAnim = anim;
+    actor.actionHold = seconds;
+  }
+
   private tryInteract(actor: Actor): void {
     if (this.mission01.inGameplay) {
       const handled = this.mission01Manager.interact(actor.pos);
       if (handled) {
         this.ui.toast(handled);
+        const rescue = /rescued|following|Civilian/i.test(handled);
+        const hack = /Security|Vault|terminal|secured/i.test(handled);
+        this.holdAction(actor, rescue ? 'rescue' : hack ? 'hack' : 'interact');
         return;
       }
     }
@@ -1230,6 +1305,7 @@ export class Game {
       if (actor.pos.distanceTo(this.vehicle.position) < 3.2) this.toggleVehicle(actor);
       return;
     }
+    this.holdAction(actor, best.kind === 'civilian' || best.kind === 'vip' ? 'rescue' : best.kind === 'terminal' || best.kind === 'vault' ? 'hack' : 'interact');
     if (this.mission01.inGameplay && best.kind !== 'elevator' && best.kind !== 'door' && best.kind !== 'vault') return;
     if (best.id.startsWith('m1-') && !this.mission01.inGameplay) return;
     if (best.kind === 'elevator') {
@@ -1356,6 +1432,9 @@ export class Game {
     const helpers = [...this.players, ...(this.partner ? [this.partner] : [])].filter((a) => a !== actor && !a.downed);
     for (const h of helpers) {
       if (h.pos.distanceTo(actor.pos) < 2.2) {
+        h.anim = 'revive';
+        h.actionAnim = 'revive';
+        h.actionHold = 0.2;
         actor.revive += dt * 0.4;
         if (actor.revive >= 1) {
           actor.downed = false;
@@ -1546,8 +1625,9 @@ export class Game {
       armor: p.armor,
       maxArmor: p.maxArmor,
       ability: p.ability * 100,
-      abilityName: p.character === 'guardOne' ? 'Precision Focus' : 'Shield Overdrive',
-      weapon: WEAPONS[w.id].name,
+      abilityName: p.character === 'guardOne' ? 'Precision Focus' : p.character === 'guardTwo' ? 'Shield Overdrive' : 'Free Roam',
+      weapon: p.character === 'civilianMan' || p.character === 'civilianWoman' ? 'Unarmed' : WEAPONS[w.id].name,
+      weaponId: w.id,
       mag: w.mag,
       reserve: w.reserve,
       mission: this.freeRoam ? 'Free Roam — Rochester HQ' : this.mission?.title ?? 'Standby',
@@ -1569,7 +1649,7 @@ export class Game {
       backend: `${this.physics.backend === 'rapier' ? 'Rapier' : 'AABB'} · ${this.rendererInfo.backend === 'webgl2' ? 'WebGL 2' : 'WebGL'}`,
       coop: this.mode === 'coop',
       character: p.character,
-      partnerCharacter: (this.players[1] ?? this.partner)?.character ?? (p.character === 'guardOne' ? 'guardTwo' : 'guardOne'),
+      partnerCharacter: this.freeRoam ? null : ((this.players[1] ?? this.partner)?.character ?? (p.character === 'guardOne' ? 'guardTwo' : 'guardOne')),
       p2: this.players[1]
         ? {
             health: this.players[1].health,
@@ -1637,10 +1717,93 @@ export class Game {
     return this.world.covers.some((c) => Math.hypot(actor.pos.x - c.x, actor.pos.z - c.z) < 1.1);
   }
 
+  private setArmoryPreview(open: boolean): void {
+    this.armoryPreviewOpen = open;
+    const canvas = this.ui.root.querySelector('#armory-action-canvas') as HTMLCanvasElement | null;
+    canvas?.classList.toggle('hidden', !open);
+    if (!open) return;
+    this.armoryPreviewAction = 'idle';
+    this.ensureArmoryPreview();
+    this.rebuildArmoryPreviewRig();
+  }
+
+  private ensureArmoryPreview(): void {
+    const canvas = this.ui.root.querySelector('#armory-action-canvas') as HTMLCanvasElement | null;
+    if (!canvas) return;
+    if (!this.armoryPreviewRenderer) {
+      this.armoryPreviewRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+      this.armoryPreviewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      this.armoryPreviewRenderer.outputColorSpace = THREE.SRGBColorSpace;
+      this.armoryPreviewScene.background = new THREE.Color(0x0b0d12);
+      const hemi = new THREE.HemisphereLight(0xdde6f4, 0x2a2418, 1.45);
+      const key = new THREE.DirectionalLight(0xffe2b8, 2.1);
+      key.position.set(2.2, 3.4, 2.8);
+      const fill = new THREE.DirectionalLight(0x8aa4c8, 0.85);
+      fill.position.set(-2.4, 1.6, 1.2);
+      const rim = new THREE.DirectionalLight(0xffffff, 0.55);
+      rim.position.set(0, 2.2, -2.4);
+      this.armoryPreviewScene.add(hemi, key, fill, rim);
+      const floor = new THREE.Mesh(
+        new THREE.CircleGeometry(1.35, 32),
+        new THREE.MeshStandardMaterial({ color: 0x141820, roughness: 0.92, metalness: 0.04 }),
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = 0.001;
+      this.armoryPreviewScene.add(floor);
+      this.armoryPreviewCamera.position.set(0.55, 1.14, 4.05);
+      this.armoryPreviewCamera.lookAt(0, 0.94, 0);
+    }
+    const width = Math.max(280, canvas.clientWidth || 420);
+    const height = Math.max(240, canvas.clientHeight || 300);
+    this.armoryPreviewRenderer.setSize(width, height, false);
+    this.armoryPreviewCamera.aspect = width / height;
+    this.armoryPreviewCamera.updateProjectionMatrix();
+  }
+
+  private rebuildArmoryPreviewRig(): void {
+    if (this.armoryPreviewRig) {
+      this.armoryPreviewScene.remove(this.armoryPreviewRig.root);
+      this.armoryPreviewRig = null;
+    }
+    const id = this.save.selectedCharacter;
+    const rig = createHumanoid(id, this.mats, { maskOn: this.save.loadouts[id].maskOn });
+    const weapon = this.save.loadouts[id].primary;
+    attachWeapon(rig, createWeaponMesh(weapon, this.mats));
+    rig.root.rotation.y = 0;
+    this.armoryPreviewScene.add(rig.root);
+    this.armoryPreviewRig = rig;
+  }
+
+  private updateArmoryPreview(dt: number): void {
+    const armory = this.ui.root.querySelector('#screen-armory');
+    if (!this.armoryPreviewOpen || !armory || armory.classList.contains('hidden')) return;
+    this.ensureArmoryPreview();
+    if (!this.armoryPreviewRig || this.armoryPreviewRig.root.userData.kind !== this.save.selectedCharacter) {
+      this.rebuildArmoryPreviewRig();
+    }
+    if (!this.armoryPreviewRig || !this.armoryPreviewRenderer) return;
+    this.armoryPreviewTime += dt;
+    animateHumanoid(this.armoryPreviewRig, this.armoryPreviewAction, this.armoryPreviewTime, 0, -0.08);
+    this.armoryPreviewRig.root.rotation.y = 0;
+    if (this.armoryPreviewAction === 'downed') {
+      this.armoryPreviewCamera.position.set(2.35, 1.42, 1.55);
+      this.armoryPreviewCamera.lookAt(0, 0.32, 0);
+    } else if (this.armoryPreviewAction === 'mantle' || this.armoryPreviewAction === 'climb') {
+      this.armoryPreviewCamera.position.set(0.28, 1.28, 4.2);
+      this.armoryPreviewCamera.lookAt(0, 1.08, 0);
+    } else {
+      this.armoryPreviewCamera.position.set(0.22, 1.16, 3.85);
+      this.armoryPreviewCamera.lookAt(0, 0.96, 0);
+    }
+    this.armoryPreviewRenderer.render(this.armoryPreviewScene, this.armoryPreviewCamera);
+  }
+
   private syncActor(actor: Actor): void {
     actor.rig.root.position.copy(actor.pos);
     actor.rig.root.rotation.y = actor.yaw;
-    setMask(actor.rig, this.save.loadouts[actor.character].maskOn, actor.character);
+    if (actor.character === 'guardOne' || actor.character === 'guardTwo') {
+      setMask(actor.rig, this.save.loadouts[actor.character].maskOn, actor.character);
+    }
     animateHumanoid(actor.rig, actor.anim, actor.animTime, actor.vel.length(), actor.aiming ? -0.1 : 0);
   }
 

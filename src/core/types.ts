@@ -1,4 +1,7 @@
 export type CharacterId = 'guardOne' | 'guardTwo';
+export type IntruderPlayableId = 'scout' | 'breacher' | 'hacker' | 'enforcer';
+export type CivilianPlayableId = 'civilianMan' | 'civilianWoman';
+export type FreeRoamCharacterId = CharacterId | IntruderPlayableId | CivilianPlayableId;
 export type GameMode = 'campaign' | 'coop';
 export type GraphicsPreset = 'ultra' | 'high' | 'medium' | 'auto';
 export type WeatherKind = 'clear' | 'rain' | 'storm' | 'fog';
@@ -12,11 +15,16 @@ export type AnimState =
   | 'jump'
   | 'crouch'
   | 'cover'
+  | 'peek'
   | 'climb'
+  | 'mantle'
   | 'aim'
   | 'fire'
   | 'reload'
   | 'melee'
+  | 'interact'
+  | 'rescue'
+  | 'hack'
   | 'hit'
   | 'downed'
   | 'revive'
@@ -39,7 +47,8 @@ export type GameScreen =
   | 'missionSelect'
   | 'missionComplete'
   | 'missionFailed'
-  | 'campaignComplete';
+  | 'campaignComplete'
+  | 'roam-select';
 
 export interface Vec2 {
   x: number;
@@ -138,6 +147,7 @@ export interface SaveData {
   missionRanks: Record<string, string>;
   achievements: string[];
   selectedCharacter: CharacterId;
+  freeRoamCharacter: FreeRoamCharacterId;
   loadouts: Record<CharacterId, Loadout>;
   unlockedCosmetics: string[];
   upgrades: Record<string, number>;
@@ -222,7 +232,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   },
   marksman: {
     id: 'marksman',
-    name: 'Marksman Rifle',
+    name: 'Tactical Rifle',
     magSize: 10,
     reserve: 50,
     damage: 78,

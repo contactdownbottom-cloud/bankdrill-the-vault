@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { civilianKindFor } from '../../characters/assets';
 import { animateHumanoid, createHumanoid } from '../../characters/Humanoid';
 import type { MaterialLibrary } from '../../gfx/Materials';
 import { groundHeight, resolveCollisions } from '../../world/World';
@@ -34,7 +35,7 @@ export class CivilianRescue {
     this.rescued = 0;
     this.evacuated = 0;
     for (const def of CIVILIANS) {
-      const rig = createHumanoid('civilian', this.mats);
+      const rig = createHumanoid(civilianKindFor(def.id), this.mats);
       this.scene.add(rig.root);
       const pos = new THREE.Vector3(def.x, def.y, def.z);
       rig.root.position.copy(pos);

@@ -3,14 +3,31 @@ import {
   WEAPON_ORDER,
   WEAPONS,
   type CharacterId,
+  type FreeRoamCharacterId,
   type GameMode,
   type GraphicsPreset,
   type SaveData,
+  type AnimState,
   type WeaponId,
   type WeatherKind,
 } from '../core/types';
 import type { ButtonGlyphs } from '../core/Input';
-import { CHARACTER_ASSETS, characterPicture } from '../characters/assets';
+import {
+  ACTION_PREVIEWS,
+  CHARACTER_ASSETS,
+  CIVILIAN_CAST,
+  CIVILIAN_PORTRAITS,
+  FREE_ROAM_CAST,
+  INTRUDER_FULL,
+  INTRUDER_PORTRAITS,
+  WEAPON_ASSETS,
+  characterPicture,
+  civilianPortraitFor,
+  playableAsset,
+  playablePicture,
+  weaponImage,
+} from '../characters/assets';
+import { INTRUDER_DEFS, type IntruderId } from '../missions/mission01/types';
 import { CameraSettingsMenu } from './CameraSettingsMenu';
 import { InventoryScreen } from './InventoryScreen';
 import { renderMissionResult } from './ResultsScreen';
@@ -25,6 +42,7 @@ export interface HudState {
   ability: number;
   abilityName: string;
   weapon: string;
+  weaponId: WeaponId;
   mag: number;
   reserve: number;
   mission: string;
@@ -45,8 +63,8 @@ export interface HudState {
   cameraLabelP2: string;
   backend: string;
   coop: boolean;
-  character: CharacterId;
-  partnerCharacter: CharacterId;
+  character: FreeRoamCharacterId;
+  partnerCharacter: FreeRoamCharacterId | null;
   p2?: {
     health: number;
     armor: number;
@@ -62,6 +80,8 @@ type UiHandler = {
   onContinue: () => void;
   onCoop: () => void;
   onFreeRoam: () => void;
+  onSelectFreeRoam: (id: FreeRoamCharacterId) => void;
+  onStartFreeRoam: () => void;
   onSettings: () => void;
   onCameraSettings?: () => void;
   onCameraSettingsBack?: () => void;
@@ -72,6 +92,8 @@ type UiHandler = {
   onQuitToTitle: () => void;
   onSaveSettings: () => void;
   onArmoryChange: () => void;
+  onArmoryPreview?: (open: boolean) => void;
+  onPreviewAction?: (action: AnimState) => void;
   onSettingsBack: () => void;
   onCycleElevator?: (floor: number) => void;
   onSkipCinematic?: () => void;
@@ -137,6 +159,18 @@ export class UI {
           </div>
         </div>
       </div>
+      <div class="screen hidden" id="screen-roam-select">
+        <div class="panel">
+          <div class="brand">Free Roam Headquarters</div>
+          <h2>Select Any Imported Character</h2>
+          <p class="sub">Guard One and Guard Two remain the campaign protagonists. Free Roam also lets you preview and play the four Mission 01 intruders and the civilian NPCs.</p>
+          <div class="roam-grid" id="roam-grid"></div>
+          <div class="row" style="margin-top:16px">
+            <button class="menu-btn" data-act="roam-start">Enter Free Roam</button>
+            <button class="menu-btn" data-act="roam-back">Back</button>
+          </div>
+        </div>
+      </div>
       <div class="screen hidden" id="screen-character">
         <div class="panel">
           <div class="brand">Select Operative</div>
@@ -169,7 +203,11 @@ export class UI {
           <div class="brand">Armory</div>
           <h2>Loadout & Appearance</h2>
           <div class="armory-hero" id="armory-hero"></div>
+          <div class="weapon-card-grid" id="armory-weapons"></div>
           <div class="settings-grid" id="armory-grid"></div>
+          <button class="menu-btn" data-act="toggle-stances">Combat Stances & Action Sheet</button>
+          <canvas id="armory-action-canvas" class="armory-action-canvas hidden" width="420" height="300"></canvas>
+          <div class="stance-sheet hidden" id="armory-stances"></div>
           <button class="menu-btn" data-act="armory-back">Back</button>
         </div>
       </div>
@@ -284,6 +322,8 @@ export class UI {
           <div class="brand">Emergency Dispatch</div>
           <h2>CODE RED — BANKDRILL HQ BREACH IN PROGRESS</h2>
         </div>
+        <div class="cine-intruders hidden" id="cine-intruders"></div>
+        <div class="cine-civilians hidden" id="cine-civilians"></div>
         <div class="cine-actions interactive">
           <button class="menu-btn" data-act="skip-cut">Skip / Next Cut</button>
           <button class="menu-btn" data-act="skip-all">Skip Intro</button>
@@ -361,13 +401,19 @@ export class UI {
           <div id="hud-m1-tracker"></div>
           <div class="stat-label">Civilians Rescued</div>
           <div class="stat-value" id="hud-m1-civs">0 / 4</div>
+          <div id="hud-m1-civ-tracker"></div>
           <div class="stat-label">Treasure Recovered</div>
           <div class="stat-value" id="hud-m1-treasure">0 / 8</div>
           <div class="muted" id="hud-m1-hq">Security Area · Vault</div>
         </div>
         <div class="hud-bl">
-          <div class="stat-label" id="hud-weapon">Gold AK-47</div>
-          <div class="stat-value" id="hud-ammo">30 / 180</div>
+          <div class="hud-weapon-badge">
+            <img id="hud-weapon-img" class="hud-weapon-img hidden" alt="" />
+            <div>
+              <div class="stat-label" id="hud-weapon">Gold AK-47</div>
+              <div class="stat-value" id="hud-ammo">30 / 180</div>
+            </div>
+          </div>
           <div class="muted" id="hud-controls"></div>
         </div>
         <div class="hud-br">
@@ -376,7 +422,12 @@ export class UI {
           <canvas id="minimap" width="196" height="196"></canvas>
         </div>
         <div class="bounds-warn hidden" id="hud-bounds">Downtown boundary — turn back</div>
-        <div class="hud-bc"><div class="prompt hidden" id="hud-prompt"></div></div>
+        <div class="hud-bc">
+          <div class="prompt hidden" id="hud-prompt">
+            <img id="hud-prompt-portrait" class="prompt-portrait hidden" alt="" />
+            <span id="hud-prompt-text"></span>
+          </div>
+        </div>
         <div class="downed-banner hidden" id="hud-downed">DOWNED — hold for revive</div>
         <div class="crosshair" id="crosshair"></div>
         <div class="hitmarker" id="hitmarker"></div>
@@ -393,7 +444,7 @@ export class UI {
     `;
 
     this.hud = this.root.querySelector('#hud')!;
-    for (const id of ['title', 'character', 'armory', 'inventory', 'progress', 'briefing', 'settings', 'camera-settings', 'pause', 'complete', 'failed', 'campaign-complete', 'm1-select']) {
+    for (const id of ['title', 'character', 'armory', 'inventory', 'progress', 'briefing', 'settings', 'camera-settings', 'pause', 'complete', 'failed', 'campaign-complete', 'm1-select', 'roam-select']) {
       this.screens[id] = this.root.querySelector(`#screen-${id}`)!;
     }
     this.m1Character = 'guardOne';
@@ -428,6 +479,9 @@ export class UI {
     this.buildSettings();
     this.buildArmory();
     this.buildWheel();
+    this.buildCineIntruders();
+    this.buildCineCivilians();
+    this.buildRoamSelect();
     this.buildTitleProgress();
     this.buildProgress();
     this.mountInventory();
@@ -462,6 +516,8 @@ export class UI {
     (this.root.querySelector('#cine-caption') as HTMLElement).textContent = caption;
     this.root.querySelector('#cinematic-overlay')?.setAttribute('data-cine-step', String(step));
     this.root.querySelector('#dispatch-alert')?.classList.toggle('hidden', !dispatch);
+    this.root.querySelector('#cine-intruders')?.classList.toggle('hidden', step !== 2);
+    this.root.querySelector('#cine-civilians')?.classList.toggle('hidden', step !== 3);
   }
 
   showMission01Select(character: CharacterId, coop: boolean): void {
@@ -552,6 +608,21 @@ export class UI {
           <div><div class="stat-label">Rescued Civilians</div><div class="stat-value" id="debrief-civs">${debrief.civiliansRescued} / ${debrief.civilianTotal}</div></div>
           <div><div class="stat-label">Recovered Treasure</div><div class="stat-value" id="debrief-treasure">${debrief.treasureRecovered} / ${debrief.treasureTotal}</div></div>
         </div>
+        <div class="debrief-cast">
+          <div>
+            <div class="stat-label">Intruders Neutralized</div>
+            <div class="debrief-portraits">
+              ${INTRUDER_DEFS.map((d) => `<figure><img src="${INTRUDER_FULL[d.id]}" alt="${d.name}" /><figcaption>${d.name}<span>${d.role}</span></figcaption></figure>`).join('')}
+            </div>
+          </div>
+          <div>
+            <div class="stat-label">Civilian Rescue</div>
+            <img class="debrief-lineup" src="${CIVILIAN_PORTRAITS.lineup}" alt="Male Banker and Female VIP Client" />
+            <div class="debrief-portraits civilians">
+              ${CIVILIAN_CAST.map((c) => `<figure><img src="${c.full}" alt="${c.name}" /><figcaption>${c.name}</figcaption></figure>`).join('')}
+            </div>
+          </div>
+        </div>
         <ul class="debrief-lines">
           ${debrief.lines.map((line) => `<li><span>${line.label}</span><strong>${line.value}</strong></li>`).join('')}
         </ul>
@@ -571,9 +642,10 @@ export class UI {
     urgency: 'normal' | 'warn' | 'critical';
     intrudersStopped: number;
     intruderTotal: number;
-    intruders: { name: string; health: number; maxHealth: number; status: string }[];
+    intruders: { id: IntruderId; name: string; role: string; health: number; maxHealth: number; status: string }[];
     civiliansRescued: number;
     civilianTotal: number;
+    civilians: { id: string; name: string; rescued: boolean; evacuated: boolean }[];
     treasureRecovered: number;
     treasureTotal: number;
     securitySecured: boolean;
@@ -596,7 +668,20 @@ export class UI {
     (this.root.querySelector('#hud-m1-tracker') as HTMLElement).innerHTML = hud.intruders
       .map((i) => {
         const pct = Math.max(0, (i.health / i.maxHealth) * 100);
-        return `<div class="intruder-row"><span>${i.name}</span><span>${i.status}</span><div class="bar hp"><span style="width:${pct}%"></span></div></div>`;
+        const down = i.status === 'stopped' || i.health <= 0;
+        return `<div class="intruder-row ${down ? 'neutralized' : ''}">
+          <img src="${INTRUDER_PORTRAITS[i.id]}" alt="${i.name}" />
+          <div>
+            <div class="intruder-meta"><strong>${i.name}</strong><span>${i.role}</span><em>${down ? 'Neutralized' : i.status}</em></div>
+            <div class="bar hp"><span style="width:${pct}%"></span></div>
+          </div>
+        </div>`;
+      })
+      .join('');
+    (this.root.querySelector('#hud-m1-civ-tracker') as HTMLElement).innerHTML = hud.civilians
+      .map((c) => {
+        const state = c.evacuated ? 'Evacuated' : c.rescued ? 'Escorting' : 'Waiting';
+        return `<div class="civ-row ${c.evacuated ? 'safe' : ''}"><img src="${civilianPortraitFor(c.id)}" alt="${c.name}" /><span>${c.name}</span><em>${state}</em></div>`;
       })
       .join('');
   }
@@ -613,7 +698,14 @@ export class UI {
     this.root.querySelector('#hud-hp')?.parentElement?.classList.toggle('low', hpPct < 30);
     (this.root.querySelector('#hud-ability-name') as HTMLElement).textContent = state.abilityName;
     (this.root.querySelector('#hud-weapon') as HTMLElement).textContent = state.weapon;
-    (this.root.querySelector('#hud-ammo') as HTMLElement).textContent = `${state.mag} / ${state.reserve}`;
+    (this.root.querySelector('#hud-ammo') as HTMLElement).textContent = state.weapon === 'Unarmed' ? '—' : `${state.mag} / ${state.reserve}`;
+    const weaponImg = this.root.querySelector('#hud-weapon-img') as HTMLImageElement;
+    const weaponArt = state.weapon === 'Unarmed' ? undefined : WEAPON_ASSETS[state.weaponId];
+    weaponImg.classList.toggle('hidden', !weaponArt);
+    if (weaponArt) {
+      weaponImg.src = weaponArt.src;
+      weaponImg.alt = weaponArt.label;
+    }
     (this.root.querySelector('#hud-mission') as HTMLElement).textContent = state.mission;
     (this.root.querySelector('#hud-objective') as HTMLElement).textContent = state.objective;
     const m = Math.floor(state.timer / 60);
@@ -629,8 +721,16 @@ export class UI {
     if (cash) cash.textContent = `$${state.currency}`;
     this.root.querySelector('#hud-downed')?.classList.toggle('hidden', !state.downed);
     const prompt = this.root.querySelector('#hud-prompt') as HTMLElement;
-    prompt.textContent = state.prompt;
+    const promptText = this.root.querySelector('#hud-prompt-text') as HTMLElement;
+    const promptPortrait = this.root.querySelector('#hud-prompt-portrait') as HTMLImageElement;
+    promptText.textContent = state.prompt;
     prompt.classList.toggle('hidden', !state.prompt);
+    const rescueMatch = CIVILIAN_CAST.find((c) => state.prompt.includes(c.name));
+    promptPortrait.classList.toggle('hidden', !rescueMatch);
+    if (rescueMatch) {
+      promptPortrait.src = rescueMatch.portrait;
+      promptPortrait.alt = rescueMatch.name;
+    }
     const cross = this.root.querySelector('#crosshair') as HTMLElement;
     cross.classList.toggle('ads', state.ads);
     const hit = this.root.querySelector('#hitmarker') as HTMLElement;
@@ -651,28 +751,28 @@ export class UI {
       (this.root.querySelector('#hud-p2-ammo') as HTMLElement).textContent = `${state.p2.weapon}  ${state.p2.mag}/${state.p2.reserve}`;
     }
     this.setHudPortrait('#hud-badge-p1', state.character);
-    this.setHudPortrait('#hud-badge-partner', state.partnerCharacter);
+    const partnerBadge = this.root.querySelector('#hud-badge-partner') as HTMLElement | null;
+    partnerBadge?.classList.toggle('hidden', !state.partnerCharacter);
+    if (state.partnerCharacter) this.setHudPortrait('#hud-badge-partner', state.partnerCharacter);
     const name = this.root.querySelector('#hud-name');
-    if (name) name.textContent = CHARACTER_ASSETS[state.character].name;
+    if (name) name.textContent = playableAsset(state.character).name;
     const partnerName = this.root.querySelector('#hud-partner-name');
-    if (partnerName) partnerName.textContent = CHARACTER_ASSETS[state.partnerCharacter].name;
+    if (partnerName) partnerName.textContent = state.partnerCharacter ? playableAsset(state.partnerCharacter).name : '';
     const partnerRole = this.root.querySelector('#hud-partner-role');
     if (partnerRole) partnerRole.textContent = state.coop ? 'Player 2' : 'AI Partner';
   }
 
-  private setHudPortrait(selector: string, id: CharacterId): void {
+  private setHudPortrait(selector: string, id: FreeRoamCharacterId): void {
     const host = this.root.querySelector(selector);
     if (!host) return;
     const img = host.querySelector('img');
     const source = host.querySelector('source');
-    const asset = CHARACTER_ASSETS[id];
-    if (img && img.getAttribute('src') !== asset.portraitPng) {
-      img.src = asset.portraitPng;
+    const asset = playableAsset(id);
+    if (img && img.getAttribute('src') !== asset.portrait) {
+      img.src = asset.portrait;
       img.alt = asset.name;
     }
-    if (source && source.getAttribute('srcset') !== asset.portraitWebp) {
-      source.setAttribute('srcset', asset.portraitWebp);
-    }
+    if (source) source.removeAttribute('srcset');
   }
 
   setWheel(visible: boolean, active: WeaponId): void {
@@ -777,6 +877,8 @@ export class UI {
     if (act === 'new') this.handlers.onNewCampaign();
     if (act === 'coop') this.handlers.onCoop();
     if (act === 'roam') this.handlers.onFreeRoam();
+    if (act === 'roam-start') this.handlers.onStartFreeRoam();
+    if (act === 'roam-back') this.handlers.onQuitToTitle();
     if (act === 'settings') this.handlers.onSettings();
     if (act === 'camera-settings') this.handlers.onCameraSettings?.();
     if (act === 'camera-settings-back') {
@@ -786,6 +888,14 @@ export class UI {
     if (act === 'to-armory') {
       this.buildArmory();
       this.show('armory');
+      const stances = this.root.querySelector('#armory-stances');
+      if (stances && !stances.classList.contains('hidden')) this.handlers.onArmoryPreview?.(true);
+    }
+    if (act === 'toggle-stances') {
+      const stances = this.root.querySelector('#armory-stances');
+      stances?.classList.toggle('hidden');
+      const open = !!stances && !stances.classList.contains('hidden');
+      this.handlers.onArmoryPreview?.(open);
     }
     if (act === 'inventory') {
       this.mountInventory();
@@ -802,7 +912,11 @@ export class UI {
       this.show('briefing');
     }
     if (act === 'launch-mission') this.handlers.onStartMission(this.selectedMission);
-    if (act === 'armory-back') this.show('character');
+    if (act === 'armory-back') {
+      this.root.querySelector('#armory-stances')?.classList.add('hidden');
+      this.handlers.onArmoryPreview?.(false);
+      this.show('character');
+    }
     if (act === 'brief-back') this.show('character');
     if (act === 'char-back') this.handlers.onQuitToTitle();
     if (act === 'resume') this.handlers.onResume();
@@ -888,13 +1002,100 @@ export class UI {
       <label>Balaclava</label>
       <input id="arm-mask" type="checkbox" ${load.maskOn ? 'checked' : ''} />
     `;
+    const weapons = this.root.querySelector('#armory-weapons');
+    if (weapons) {
+      weapons.innerHTML = WEAPON_ORDER.map((w) => {
+        const art = weaponImage(w, 'weapon-card-art');
+        const selected = load.primary === w || load.secondary === w;
+        return `<button class="weapon-card ${selected ? 'selected' : ''}" data-weapon="${w}" type="button">
+          <div class="weapon-card-frame">${art || `<span class="weapon-fallback">${WEAPONS[w].name}</span>`}</div>
+          <strong>${WEAPONS[w].name}</strong>
+          <span>${load.primary === w ? 'Primary' : load.secondary === w ? 'Secondary' : 'Armory'}</span>
+        </button>`;
+      }).join('');
+    }
+    const stances = this.root.querySelector('#armory-stances');
+    const stancesOpen = stances ? !stances.classList.contains('hidden') : false;
+    const canvas = this.root.querySelector('#armory-action-canvas');
+    const panel = this.root.querySelector('#screen-armory .panel');
+    if (canvas && panel && canvas.parentElement !== panel) panel.insertBefore(canvas, stances);
+    if (stances) {
+      const asset = CHARACTER_ASSETS[id];
+      stances.innerHTML = `
+        <div class="stat-label">${asset.name} · Combat Stances & Action Sheet</div>
+        <div class="action-preview">
+          <div class="stat-label">Playable action preview</div>
+          <div class="action-chip-row">
+            ${ACTION_PREVIEWS.map((action) => `<button class="menu-btn action-chip" data-action-preview="${action.id}" type="button">${action.label}</button>`).join('')}
+          </div>
+          <p class="muted" id="action-preview-copy">Select an action to pose the 3D operative and highlight the matching Armory sheet. These same actions play in third-person gameplay.</p>
+        </div>
+        <figure data-sheet="apose"><img src="${asset.apose}" alt="${asset.name} approved A-pose" /><figcaption>Approved A-pose</figcaption></figure>
+        <figure data-sheet="combat"><img src="${asset.combat}" alt="${asset.name} combat stances" /><figcaption>Combat stances</figcaption></figure>
+        <figure data-sheet="actions"><img src="${asset.actions}" alt="${asset.name} action sheet" /><figcaption>Action sheet</figcaption></figure>
+        <figure class="sheet-wide" data-sheet="actionsAlt"><img src="${asset.actionsAlt}" alt="${asset.name} extra tactical actions" /><figcaption>Extra tactical actions</figcaption></figure>
+        <figure data-sheet="locomotion"><img src="${asset.locomotion}" alt="${asset.name} locomotion" /><figcaption>Locomotion</figcaption></figure>
+      `;
+      const preview = stances.querySelector('.action-preview');
+      if (preview && canvas) preview.appendChild(canvas);
+      stances.classList.toggle('hidden', !stancesOpen);
+    }
     const apply = () => {
       load.primary = (grid.querySelector('#arm-primary') as HTMLSelectElement).value as WeaponId;
       load.secondary = (grid.querySelector('#arm-secondary') as HTMLSelectElement).value as WeaponId;
       load.maskOn = (grid.querySelector('#arm-mask') as HTMLInputElement).checked;
       this.handlers.onArmoryChange();
+      this.buildArmory();
     };
     grid.querySelectorAll('select,input').forEach((el) => el.addEventListener('change', apply));
+    weapons?.querySelectorAll('[data-weapon]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const weapon = (el as HTMLElement).dataset.weapon as WeaponId;
+        if (load.primary !== weapon) load.secondary = load.primary;
+        load.primary = weapon;
+        this.handlers.onArmoryChange();
+        this.buildArmory();
+      });
+    });
+    stances?.querySelectorAll('[data-action-preview]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const action = ACTION_PREVIEWS.find((item) => item.id === (el as HTMLElement).dataset.actionPreview);
+        const copy = this.root.querySelector('#action-preview-copy');
+        if (copy && action) copy.textContent = `${CHARACTER_ASSETS[id].name}: ${action.label}. ${action.hint} Shown on the ${action.sheet === 'actionsAlt' ? 'extra tactical action' : action.sheet} sheet.`;
+        if (action) this.handlers.onPreviewAction?.(action.id);
+        stances.querySelectorAll('[data-action-preview]').forEach((chip) => chip.classList.remove('active'));
+        el.classList.add('active');
+        stances.querySelectorAll('[data-sheet]').forEach((figure) => figure.classList.remove('sheet-active'));
+        const sheet = stances.querySelector(`[data-sheet="${action?.sheet ?? 'actionsAlt'}"]`);
+        sheet?.classList.add('sheet-active');
+        this.root.querySelector('#armory-action-canvas')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    });
+  }
+
+  showRoamSelect(): void {
+    this.buildRoamSelect();
+    this.show('roam-select');
+  }
+
+  private buildRoamSelect(): void {
+    const grid = this.root.querySelector('#roam-grid');
+    if (!grid) return;
+    const selected = this.save.freeRoamCharacter;
+    grid.innerHTML = FREE_ROAM_CAST.map((entry) => `
+      <button class="card roam-card ${entry.id === selected ? 'selected' : ''}" data-roam-char="${entry.id}" type="button">
+        <div class="card-art">${playablePicture(entry.id, 'full', 'card-hero')}</div>
+        <h3>${entry.name}</h3>
+        <p class="muted">${entry.role}</p>
+      </button>
+    `).join('');
+    grid.querySelectorAll('[data-roam-char]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const id = ((el as HTMLElement).dataset.roamChar as FreeRoamCharacterId) || 'guardOne';
+        this.handlers.onSelectFreeRoam(id);
+        this.buildRoamSelect();
+      });
+    });
   }
 
   private buildSettings(): void {
@@ -961,6 +1162,42 @@ export class UI {
     this.save.controls.gamepad.jump = Number((grid.querySelector('#set-jump') as HTMLSelectElement).value);
   }
 
+  private buildCineIntruders(): void {
+    const host = this.root.querySelector('#cine-intruders');
+    if (!host) return;
+    host.innerHTML = `
+      <div class="brand">Tactical Briefing · Four Intruders</div>
+      <div class="cine-intruder-grid">
+        ${INTRUDER_DEFS.map((d) => `<article>
+          <img src="${INTRUDER_FULL[d.id]}" alt="${d.name}" />
+          <h3>${d.name}</h3>
+          <p>${d.role}</p>
+        </article>`).join('')}
+      </div>
+    `;
+  }
+
+  private buildCineCivilians(): void {
+    const host = this.root.querySelector('#cine-civilians');
+    if (!host) return;
+    host.innerHTML = `
+      <div class="brand">Civilian Cast · Headquarters Staff</div>
+      <img class="cine-lineup" src="${CIVILIAN_PORTRAITS.lineup}" alt="Male Banker and Female VIP Client A-pose lineup" />
+      <div class="cine-civilian-grid">
+        <article>
+          <img src="${CIVILIAN_PORTRAITS.manFull}" alt="Male Banker" />
+          <h3>Male Banker</h3>
+          <p>Headquarters staff</p>
+        </article>
+        <article>
+          <img src="${CIVILIAN_PORTRAITS.womanFull}" alt="Female VIP Client" />
+          <h3>Female VIP Client</h3>
+          <p>Priority rescue</p>
+        </article>
+      </div>
+    `;
+  }
+
   private buildWheel(): void {
     const wheel = this.root.querySelector('#weapon-wheel')!;
     const positions = [
@@ -976,7 +1213,8 @@ export class UI {
       el.dataset.w = id;
       el.style.left = `${positions[i][0]}px`;
       el.style.top = `${positions[i][1]}px`;
-      el.textContent = WEAPONS[id].name;
+      const art = weaponImage(id, 'wheel-art');
+      el.innerHTML = `${art}<span>${WEAPONS[id].name}</span>`;
       wheel.appendChild(el);
     });
   }
