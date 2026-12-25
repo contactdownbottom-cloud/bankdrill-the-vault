@@ -40,6 +40,10 @@ export function createLightingRig(scene: THREE.Scene): LightingRig {
   const partnerFill = new THREE.PointLight(0xfff0d4, 2.6, 8.4, 1.6);
   const partnerRim = new THREE.PointLight(0xcfe0ff, 1.7, 7.4, 1.7);
   const interiorBoost = new THREE.HemisphereLight(0xfff1d6, 0x6a5a40, 0.35);
+  for (const light of [playerFill, playerRim, partnerFill, partnerRim]) {
+    light.userData.lightRole = 'character';
+    light.userData.baseIntensity = light.intensity;
+  }
   scene.add(playerFill, playerRim, partnerFill, partnerRim, interiorBoost);
   return { playerFill, playerRim, partnerFill, partnerRim, interiorBoost };
 }

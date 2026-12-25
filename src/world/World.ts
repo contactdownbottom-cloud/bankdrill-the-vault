@@ -250,6 +250,7 @@ export class WorldBuilder {
     lamps: THREE.PointLight[],
   ): void {
     const v = new THREE.Group();
+    v.name = 'chunk-vault';
     addMesh(v, new THREE.BoxGeometry(40, 0.2, 74), this.mats.steel, 0, -10.05, -58, false, true);
     addMesh(v, new THREE.BoxGeometry(40, 0.24, 74), this.mats.concrete, 0, -4.12, -58, false, true);
     addMesh(v, new THREE.BoxGeometry(40, 6, 0.5), this.mats.steel, 0, -7, -22.2);
@@ -324,6 +325,7 @@ export class WorldBuilder {
       door.add(spoke);
     }
     door.position.set(0, -7.1, -48);
+    door.name = 'vault-door';
     group.add(door);
     return door;
   }

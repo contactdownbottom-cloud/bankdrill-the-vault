@@ -62,6 +62,7 @@ const game = new Game(canvas, ui);
   enterVehicle: () => game.debugEnterVehicle(),
   drive: (throttle: number, steer: number, dt: number) => game.debugDrive(throttle, steer, dt),
   pose: () => game.debugPose(),
+  perf: () => game.debugPerf(),
 };
 (window as unknown as { bankdrillRuntime: unknown }).bankdrillRuntime = {
   physics: () => ({

@@ -23,12 +23,12 @@ export function defaultLoadout(id: CharacterId): Loadout {
 
 export function defaultGraphics(): GraphicsSettings {
   return {
-    preset: 'auto',
+    preset: 'balanced',
     shadows: true,
-    bloom: true,
+    bloom: false,
     rain: true,
-    pixelRatio: Math.min(window.devicePixelRatio || 1, 1.75),
-    shadowMapSize: 2048,
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 1.25),
+    shadowMapSize: 1024,
     particleScale: 1,
     showPerf: false,
   };
@@ -97,7 +97,18 @@ export function loadSave(): SaveData {
         guardOne: { ...base.loadouts.guardOne, ...parsed.loadouts?.guardOne },
         guardTwo: { ...base.loadouts.guardTwo, ...parsed.loadouts?.guardTwo },
       },
-      graphics: { ...base.graphics, ...parsed.graphics },
+      graphics: {
+        ...base.graphics,
+        ...parsed.graphics,
+        preset:
+          parsed.graphics?.preset === 'ultra' || parsed.graphics?.preset === 'high'
+            ? 'high'
+            : parsed.graphics?.preset === 'medium' || parsed.graphics?.preset === 'performance'
+              ? 'performance'
+              : parsed.graphics?.preset === 'auto' || !parsed.graphics?.preset
+                ? 'balanced'
+                : parsed.graphics.preset,
+      },
       controls: {
         ...base.controls,
         ...parsed.controls,

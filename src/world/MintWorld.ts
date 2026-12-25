@@ -2,16 +2,11 @@ import * as THREE from 'three';
 import type { AssetLoader } from '../assets/AssetLoader';
 import { cloneFitted, fitModel } from '../assets/fitModel';
 import { MINT_MODEL_URLS } from '../assets/mintCatalog';
+import { disablePropShadows, freezeStaticTree, setHeroShadows } from '../gfx/StaticScene';
 import type { ArmoredVehicle } from '../vehicle/Vehicle';
 import {
-  BROAD_STREET_Z,
-  EXCHANGE_X,
   GARAGE,
-  MAIN_STREET_Z,
   RIVER_X,
-  SOUTH_AVE_X,
-  STATE_STREET_X,
-  ST_PAUL_X,
 } from './layout';
 import type { WorldData } from './World';
 
@@ -29,24 +24,86 @@ interface Placement {
   y?: number;
 }
 
-const EW_STREETS = [-96, -52, MAIN_STREET_Z, BROAD_STREET_Z, 96];
+const CELL = 48;
 
-function hideNamed(root: THREE.Object3D, names: string[]): void {
-  for (const name of names) {
-    const obj = root.getObjectByName(name);
-    if (!obj) continue;
-    obj.traverse((child) => {
-      if (child instanceof THREE.Mesh || child instanceof THREE.InstancedMesh) child.visible = false;
-    });
-  }
-}
-
-function placeClone(parent: THREE.Object3D, template: THREE.Group, placement: Placement): THREE.Group {
+function placeClone(parent: THREE.Object3D, template: THREE.Group, placement: Placement, hero: boolean): THREE.Group {
   const clone = cloneFitted(template);
   clone.position.set(placement.x, placement.y ?? 0, placement.z);
   clone.rotation.y = placement.yaw ?? 0;
+  if (hero) setHeroShadows(clone, true);
+  else disablePropShadows(clone);
   parent.add(clone);
+  freezeStaticTree(clone);
   return clone;
+}
+
+function meshParts(template: THREE.Object3D): Array<{ geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[]; local: THREE.Matrix4 }> {
+  template.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(template.matrixWorld).invert();
+  const parts: Array<{ geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[]; local: THREE.Matrix4 }> = [];
+  template.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const local = obj.matrixWorld.clone().premultiply(inv);
+    parts.push({ geometry: obj.geometry, material: obj.material, local });
+  });
+  return parts;
+}
+
+function bakeCell(
+  parent: THREE.Object3D,
+  name: string,
+  template: THREE.Group,
+  placements: Placement[],
+  castShadow: boolean,
+): THREE.Group | null {
+  if (!placements.length) return null;
+  const group = new THREE.Group();
+  group.name = name;
+  const parts = meshParts(template);
+  const dummy = new THREE.Object3D();
+  const composed = new THREE.Matrix4();
+  for (const part of parts) {
+    const inst = new THREE.InstancedMesh(part.geometry, part.material, placements.length);
+    inst.castShadow = castShadow;
+    inst.receiveShadow = true;
+    inst.frustumCulled = true;
+    placements.forEach((placement, index) => {
+      dummy.position.set(placement.x, placement.y ?? 0, placement.z);
+      dummy.rotation.set(0, placement.yaw ?? 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      composed.multiplyMatrices(dummy.matrix, part.local);
+      inst.setMatrixAt(index, composed);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingSphere();
+    inst.matrixAutoUpdate = false;
+    inst.updateMatrix();
+    group.add(inst);
+  }
+  parent.add(group);
+  return group;
+}
+
+function cellId(prefix: string, x: number, z: number): string {
+  return `${prefix}-${Math.floor(x / CELL)}-${Math.floor(z / CELL)}`;
+}
+
+function addPlacementsByCell(
+  parent: THREE.Object3D,
+  prefix: string,
+  template: THREE.Group,
+  placements: Placement[],
+  castShadow: boolean,
+): void {
+  const cells = new Map<string, Placement[]>();
+  for (const placement of placements) {
+    const id = cellId(prefix, placement.x, placement.z);
+    const list = cells.get(id) ?? [];
+    list.push(placement);
+    cells.set(id, list);
+  }
+  for (const [id, list] of cells) bakeCell(parent, id, template, list, castShadow);
 }
 
 async function loadFitted(
@@ -86,173 +143,142 @@ export async function dressMintWorld(
     return fitted;
   };
 
-  const suv = await take('armoredBlackSuv', MINT_MODEL_URLS.armoredBlackSuv, { length: 4.9 }, 0);
+  const [
+    suv,
+    vaultDoor,
+    bank,
+    artDeco,
+    glassOffice,
+    modernOffice,
+    storefront,
+    garage,
+    flyover,
+    police,
+    van,
+    swat,
+    black,
+    lamp,
+    bench,
+    hydrant,
+    boom,
+    light,
+    barrier,
+    cone,
+  ] = await Promise.all([
+    take('armoredBlackSuv', MINT_MODEL_URLS.armoredBlackSuv, { length: 4.9 }, 0),
+    take('bankVaultDoor', MINT_MODEL_URLS.bankVaultDoor, { height: 3.4 }, 0),
+    take('neoclassicalBankBuilding', MINT_MODEL_URLS.neoclassicalBankBuilding, { width: 22 }, 0),
+    take('artDecoSkyscraper', MINT_MODEL_URLS.artDecoSkyscraper, { height: 64 }),
+    take('glassOfficeBuilding', MINT_MODEL_URLS.glassOfficeBuilding, { height: 42 }),
+    take('modernOfficeSkyscraper', MINT_MODEL_URLS.modernOfficeSkyscraper, { height: 58 }),
+    take('downtownStorefrontRow', MINT_MODEL_URLS.downtownStorefrontRow, { width: 18 }),
+    take('concreteParkingGarage', MINT_MODEL_URLS.concreteParkingGarage, { width: 24 }),
+    take('flyoverBridge', MINT_MODEL_URLS.flyoverBridge, { length: 48 }),
+    take('policeSuv', MINT_MODEL_URLS.policeSuv, { length: 4.9 }),
+    take('armoredSecurityVan', MINT_MODEL_URLS.armoredSecurityVan, { length: 5.6 }),
+    take('swatArmoredTruck', MINT_MODEL_URLS.swatArmoredTruck, { length: 6.1 }),
+    take('blackSuv', MINT_MODEL_URLS.blackSuv, { length: 4.8 }),
+    take('doubleArmStreetLamp', MINT_MODEL_URLS.doubleArmStreetLamp, { height: 5.6 }),
+    take('parkBench', MINT_MODEL_URLS.parkBench, { length: 1.85 }),
+    take('redFireHydrant', MINT_MODEL_URLS.redFireHydrant, { height: 0.88 }),
+    take('parkingBoomBarrierGate', MINT_MODEL_URLS.parkingBoomBarrierGate, { length: 3.6 }),
+    take('threeLampTrafficLight', MINT_MODEL_URLS.threeLampTrafficLight, { height: 4.8 }),
+    take('concreteRoadBarrier', MINT_MODEL_URLS.concreteRoadBarrier, { length: 2.1 }),
+    take('orangeTrafficCone', MINT_MODEL_URLS.orangeTrafficCone, { height: 0.72 }),
+  ]);
+
   let suvApplied = false;
   if (suv) {
     vehicle.applyAuthoredBody(suv);
     suvApplied = true;
   }
 
-  const vaultDoor = await take('bankVaultDoor', MINT_MODEL_URLS.bankVaultDoor, { height: 3.4 }, 0);
   let vaultDoorApplied = false;
   if (vaultDoor) {
     world.vaultDoor.clear();
     vaultDoor.position.set(0, -2.9, 0);
     world.vaultDoor.add(vaultDoor);
+    setHeroShadows(vaultDoor, true);
     vaultDoorApplied = true;
   }
 
-  const bank = await take('neoclassicalBankBuilding', MINT_MODEL_URLS.neoclassicalBankBuilding, { width: 22 }, 0);
   if (bank) {
-    placeClone(root, bank, { x: -30, z: -22, yaw: 0 });
-    placeClone(root, bank, { x: 30, z: -22, yaw: 0 });
+    placeClone(root, bank, { x: -30, z: -22, yaw: 0 }, false);
+    placeClone(root, bank, { x: 30, z: -22, yaw: 0 }, false);
   }
 
-  const artDeco = await take('artDecoSkyscraper', MINT_MODEL_URLS.artDecoSkyscraper, { height: 64 });
   if (artDeco) {
-    placeClone(root, artDeco, { x: -60, z: -26, yaw: Math.PI });
+    placeClone(root, artDeco, { x: -60, z: -26, yaw: Math.PI }, false);
   }
-  const glassOffice = await take('glassOfficeBuilding', MINT_MODEL_URLS.glassOfficeBuilding, { height: 42 });
-  const modernOffice = await take('modernOfficeSkyscraper', MINT_MODEL_URLS.modernOfficeSkyscraper, { height: 58 });
-  const storefront = await take('downtownStorefrontRow', MINT_MODEL_URLS.downtownStorefrontRow, { width: 18 });
-  const garage = await take('concreteParkingGarage', MINT_MODEL_URLS.concreteParkingGarage, { width: 24 });
-  const flyover = await take('flyoverBridge', MINT_MODEL_URLS.flyoverBridge, { length: 48 });
 
-  const skylineModels = [artDeco, glassOffice, modernOffice, storefront].filter((model): model is THREE.Group => Boolean(model));
-  if (skylineModels.length) hideNamed(world.group, ['proc-city-buildings']);
-
-  const blockX = [-136, -104, -60, -16, 16, 80, 114, 140];
-  const blockZ = [-124, -74, -26, 26, 74, 124];
-  let skylineIndex = 0;
-  for (const x of blockX) {
-    for (const z of blockZ) {
-      if (Math.abs(x) < 24 && z < -10 && z > -70) continue;
-      if (Math.abs(x - RIVER_X) < 24) continue;
-      if (Math.abs(x - GARAGE.x) < 16 && Math.abs(z - GARAGE.z) < 16) continue;
-      if (x === 0 && Math.abs(z) < 16) continue;
-      if (Math.abs(x + 60) < 20 && Math.abs(z + 26) < 20) continue;
-      if (Math.abs(x - 16) < 16 && Math.abs(z - 26) < 16) continue;
-      if (Math.abs(x - 16) < 16 && Math.abs(z + 78) < 16) continue;
-      if (Math.abs(x - 40) < 16 && Math.abs(z - 26) < 16) continue;
-      if (Math.abs(x + 48) < 16 && Math.abs(z - 16) < 16) continue;
-      if (Math.abs(x - 22) < 16 && Math.abs(z - 16) < 16) continue;
-      const model = skylineModels[skylineIndex % skylineModels.length];
-      if (!model) continue;
-      const yaw = z >= 0 ? Math.PI : 0;
-      placeClone(root, model, { x, z, yaw });
-      skylineIndex++;
-    }
-  }
+  if (glassOffice) placeClone(root, glassOffice, { x: 16, z: 26, yaw: Math.PI }, false);
+  if (modernOffice) placeClone(root, modernOffice, { x: 16, z: -78, yaw: 0 }, false);
+  if (glassOffice) placeClone(root, glassOffice, { x: 40, z: 26, yaw: Math.PI }, false);
+  if (modernOffice) placeClone(root, modernOffice, { x: -16, z: 74, yaw: Math.PI }, false);
   if (storefront) {
-    placeClone(root, storefront, { x: -48, z: -14, yaw: 0 });
-    placeClone(root, storefront, { x: 22, z: -14, yaw: 0 });
+    addPlacementsByCell(
+      root,
+      'mint-storefront',
+      storefront,
+      [
+        { x: -48, z: -14, yaw: 0 },
+        { x: 22, z: -14, yaw: 0 },
+      ],
+      false,
+    );
   }
 
   if (garage) {
-    placeClone(root, garage, { x: GARAGE.x - 18, z: GARAGE.z + 18, yaw: Math.PI / 2 });
+    placeClone(root, garage, { x: GARAGE.x - 18, z: GARAGE.z + 18, yaw: Math.PI / 2 }, false);
   }
 
   if (flyover) {
-    const placed = placeClone(root, flyover, { x: RIVER_X, y: 0.05, z: 24, yaw: 0 });
+    const placed = placeClone(root, flyover, { x: RIVER_X, y: 0.05, z: 24, yaw: 0 }, false);
     placed.scale.z *= 16.4 / 44.5;
+    placed.matrixAutoUpdate = false;
+    placed.updateMatrix();
   }
 
-  const police = await take('policeSuv', MINT_MODEL_URLS.policeSuv, { length: 4.9 });
-  const van = await take('armoredSecurityVan', MINT_MODEL_URLS.armoredSecurityVan, { length: 5.6 });
-  const swat = await take('swatArmoredTruck', MINT_MODEL_URLS.swatArmoredTruck, { length: 6.1 });
-  const black = await take('blackSuv', MINT_MODEL_URLS.blackSuv, { length: 4.8 });
-  if (police || van || swat || black) hideNamed(world.group, ['proc-parked-cars']);
   if (police) {
-    placeClone(root, police, { x: -14.5, z: 8.4, yaw: Math.PI / 2 });
-    placeClone(root, police, { x: STATE_STREET_X + 8.8, z: 18, yaw: 0 });
+    placeClone(root, police, { x: -14.5, z: 8.4, yaw: Math.PI / 2 }, false);
   }
   if (van) {
-    placeClone(root, van, { x: 14.5, z: 8.4, yaw: -Math.PI / 2 });
-    placeClone(root, van, { x: EXCHANGE_X - 8.8, z: -18, yaw: Math.PI });
+    placeClone(root, van, { x: 14.5, z: 8.4, yaw: -Math.PI / 2 }, false);
   }
   if (swat) {
-    placeClone(root, swat, { x: -18.5, z: -12.5, yaw: Math.PI / 2 });
-    placeClone(root, swat, { x: 18.5, z: -12.5, yaw: -Math.PI / 2 });
+    placeClone(root, swat, { x: -18.5, z: -12.5, yaw: Math.PI / 2 }, false);
   }
   if (black) {
-    placeClone(root, black, { x: 22, z: -6.5, yaw: Math.PI / 2 });
-    placeClone(root, black, { x: -22, z: 6.5, yaw: -Math.PI / 2 });
-    placeClone(root, black, { x: -92, z: BROAD_STREET_Z + 6.5, yaw: Math.PI / 2 });
+    placeClone(root, black, { x: 22, z: -6.5, yaw: Math.PI / 2 }, false);
   }
 
-  const lamp = await take('doubleArmStreetLamp', MINT_MODEL_URLS.doubleArmStreetLamp, { height: 5.6 });
-  const bench = await take('parkBench', MINT_MODEL_URLS.parkBench, { length: 1.85 });
-  const hydrant = await take('redFireHydrant', MINT_MODEL_URLS.redFireHydrant, { height: 0.88 });
-  const boom = await take('parkingBoomBarrierGate', MINT_MODEL_URLS.parkingBoomBarrierGate, { length: 3.6 });
-  const light = await take('threeLampTrafficLight', MINT_MODEL_URLS.threeLampTrafficLight, { height: 4.8 });
-  const barrier = await take('concreteRoadBarrier', MINT_MODEL_URLS.concreteRoadBarrier, { length: 2.1 });
-  const cone = await take('orangeTrafficCone', MINT_MODEL_URLS.orangeTrafficCone, { height: 0.72 });
+  // Repeated Mint street props are ~20k triangles each. Keep the GLBs loaded,
+  // and use the cheap instanced downtown furniture for citywide coverage.
+  void lamp;
+  void hydrant;
+  void bench;
+  void boom;
+  void light;
+  void barrier;
+  void cone;
 
-  if (lamp || bench || hydrant) hideNamed(world.group, ['proc-street-furniture']);
-  if (light) hideNamed(world.group, ['proc-traffic-lights']);
-
-  if (lamp) {
-    for (const z of EW_STREETS) {
-      for (let x = -132; x <= 132; x += 22) {
-        if (Math.abs(x - RIVER_X) < 20) continue;
-        if (Math.abs(x) < 20 && z === -52) continue;
-        placeClone(root, lamp, { x, z: z - 11.2, yaw: 0 });
-        placeClone(root, lamp, { x: x + 8, z: z + 11.2, yaw: Math.PI });
-      }
-    }
-  }
-  if (hydrant) {
-    for (const z of EW_STREETS) {
-      for (let x = -132; x <= 132; x += 44) {
-        if (Math.abs(x - RIVER_X) < 20) continue;
-        placeClone(root, hydrant, { x: x + 3, z: z - 11.4 });
-      }
-    }
-  }
-  if (bench) {
-    for (let i = 0; i < 12; i++) {
-      const x = -40 + i * 8;
-      if (Math.abs(x) < 18) continue;
-      placeClone(root, bench, { x, z: i % 2 === 0 ? 12.6 : -12.6, yaw: i % 2 === 0 ? Math.PI : 0 });
-    }
-    placeClone(root, bench, { x: -10, z: -14.5, yaw: 0 });
-    placeClone(root, bench, { x: 10, z: -14.5, yaw: 0 });
-  }
-  if (boom) {
-    placeClone(root, boom, { x: GARAGE.openX + 1.2, z: GARAGE.z + 4.6, yaw: Math.PI / 2 });
-  }
-  if (light) {
-    const spots: Array<[number, number, number]> = [
-      [STATE_STREET_X, MAIN_STREET_Z, 0],
-      [EXCHANGE_X, MAIN_STREET_Z, Math.PI],
-      [ST_PAUL_X, MAIN_STREET_Z, 0],
-      [STATE_STREET_X, BROAD_STREET_Z, Math.PI / 2],
-      [SOUTH_AVE_X, MAIN_STREET_Z, -Math.PI / 2],
-      [EXCHANGE_X, BROAD_STREET_Z, Math.PI],
-    ];
-    for (const [x, z, yaw] of spots) {
-      placeClone(root, light, { x: x + 8.6, z: z + 8.6, yaw });
-    }
-  }
-  if (barrier) {
-    placeClone(root, barrier, { x: -8, z: 11.6, yaw: 0 });
-    placeClone(root, barrier, { x: 8, z: 11.6, yaw: 0 });
-    placeClone(root, barrier, { x: RIVER_X - 22, z: MAIN_STREET_Z - 8.6, yaw: Math.PI / 2 });
-    placeClone(root, barrier, { x: RIVER_X + 22, z: MAIN_STREET_Z + 8.6, yaw: Math.PI / 2 });
-  }
-  if (cone) {
-    const cones: Placement[] = [
-      { x: -6.2, z: 10.8 },
-      { x: -5.2, z: 10.8 },
-      { x: 5.2, z: 10.8 },
-      { x: 6.2, z: 10.8 },
-      { x: GARAGE.openX + 2.4, z: GARAGE.z + 2.2 },
-      { x: GARAGE.openX + 2.4, z: GARAGE.z - 2.2 },
-      { x: STATE_STREET_X + 7.4, z: MAIN_STREET_Z + 7.4 },
-      { x: EXCHANGE_X - 7.4, z: MAIN_STREET_Z - 7.4 },
-    ];
-    for (const spot of cones) placeClone(root, cone, spot);
-  }
-
+  freezeStaticTree(root);
   return { loaded, failed, suvApplied, vaultDoorApplied };
+}
+
+export function registerMintStreaming(
+  register: (id: string, x: number, z: number, radius: number) => void,
+  root: THREE.Object3D,
+): void {
+  const mint = root.getObjectByName('mint-world');
+  if (!mint) return;
+  for (const child of mint.children) {
+    if (!child.name.startsWith('mint-')) continue;
+    const box = new THREE.Box3().setFromObject(child);
+    if (!Number.isFinite(box.min.x)) continue;
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const radius = Math.max(18, Math.hypot(size.x, size.z) * 0.5);
+    register(child.name, center.x, center.z, radius);
+  }
 }

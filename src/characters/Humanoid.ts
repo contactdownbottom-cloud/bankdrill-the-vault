@@ -740,7 +740,6 @@ function addBalaclava(head: THREE.Group, mask: THREE.Object3D, face: THREE.Objec
     hair.color.set(0x1a100c);
     hair.roughness = 0.72;
     hair.metalness = 0.04;
-    hair.clearcoat = 0.08;
     hair.envMapIntensity = 0.4;
     const tail = mesh(new THREE.CapsuleGeometry(0.028, 0.46, 6, 10), hair);
     tail.position.set(0.012, -0.12, -0.205);
@@ -1207,7 +1206,6 @@ function buildCivilianNpc(woman: boolean, mats: MaterialLibrary): BuiltHumanoid 
   hairMat.color.set(woman ? 0x413731 : 0x3c3531);
   hairMat.roughness = 0.72;
   hairMat.metalness = 0.02;
-  hairMat.clearcoat = 0.04;
   hairMat.envMapIntensity = 0.28;
   if (woman) {
     const cap = mesh(new THREE.SphereGeometry(0.094, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.64), hairMat);

@@ -517,7 +517,7 @@ function buildStreetFurniture(
   crowns.count = ti;
   trunks.instanceMatrix.needsUpdate = true;
   crowns.instanceMatrix.needsUpdate = true;
-  poles.castShadow = true;
+  poles.castShadow = false;
   group.add(poles, heads, hydrants, bollards, benches, trunks, crowns);
 
   const signs: [string, string, number, number, number][] = [

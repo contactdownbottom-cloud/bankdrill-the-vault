@@ -15,8 +15,8 @@ export function pbrMaterial(
     transparent?: boolean;
     opacity?: number;
   } = {},
-): THREE.MeshPhysicalMaterial {
-  const mat = new THREE.MeshPhysicalMaterial({
+): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({
     map: maps.map,
     normalMap: maps.normalMap,
     roughnessMap: maps.roughnessMap,
@@ -28,8 +28,6 @@ export function pbrMaterial(
     emissiveIntensity: opts.emissiveIntensity ?? 1,
     emissiveMap: maps.emissiveMap ?? null,
     envMapIntensity: opts.envMapIntensity ?? 1.15,
-    clearcoat: opts.clearcoat ?? 0,
-    clearcoatRoughness: 0.18,
     transparent: opts.transparent ?? false,
     opacity: opts.opacity ?? 1,
   });
@@ -38,39 +36,39 @@ export function pbrMaterial(
 }
 
 export class MaterialLibrary {
-  asphalt: THREE.MeshPhysicalMaterial;
-  weatheredAsphalt: THREE.MeshPhysicalMaterial;
-  sidewalk: THREE.MeshPhysicalMaterial;
-  plaza: THREE.MeshPhysicalMaterial;
-  marble: THREE.MeshPhysicalMaterial;
-  concrete: THREE.MeshPhysicalMaterial;
-  steel: THREE.MeshPhysicalMaterial;
-  gold: THREE.MeshPhysicalMaterial;
-  goldSteel: THREE.MeshPhysicalMaterial;
-  brick: THREE.MeshPhysicalMaterial;
-  limestone: THREE.MeshPhysicalMaterial;
-  granite: THREE.MeshPhysicalMaterial;
+  asphalt: THREE.MeshStandardMaterial;
+  weatheredAsphalt: THREE.MeshStandardMaterial;
+  sidewalk: THREE.MeshStandardMaterial;
+  plaza: THREE.MeshStandardMaterial;
+  marble: THREE.MeshStandardMaterial;
+  concrete: THREE.MeshStandardMaterial;
+  steel: THREE.MeshStandardMaterial;
+  gold: THREE.MeshStandardMaterial;
+  goldSteel: THREE.MeshStandardMaterial;
+  brick: THREE.MeshStandardMaterial;
+  limestone: THREE.MeshStandardMaterial;
+  granite: THREE.MeshStandardMaterial;
   glass: THREE.MeshPhysicalMaterial;
-  windows: THREE.MeshPhysicalMaterial;
+  windows: THREE.MeshStandardMaterial;
   blackGlass: THREE.MeshPhysicalMaterial;
   visorGlass: THREE.MeshPhysicalMaterial;
-  leather: THREE.MeshPhysicalMaterial;
-  fabric: THREE.MeshPhysicalMaterial;
-  skinLight: THREE.MeshPhysicalMaterial;
-  skinDeep: THREE.MeshPhysicalMaterial;
-  skinTan: THREE.MeshPhysicalMaterial;
-  latex: THREE.MeshPhysicalMaterial;
-  knit: THREE.MeshPhysicalMaterial;
-  hair: THREE.MeshPhysicalMaterial;
-  tattoo: THREE.MeshPhysicalMaterial;
-  tactical: THREE.MeshPhysicalMaterial;
-  combatLeather: THREE.MeshPhysicalMaterial;
-  cash: THREE.MeshPhysicalMaterial;
-  wood: THREE.MeshPhysicalMaterial;
-  water: THREE.MeshPhysicalMaterial;
-  lamp: THREE.MeshPhysicalMaterial;
-  ledBlue: THREE.MeshPhysicalMaterial;
-  hqBlack: THREE.MeshPhysicalMaterial;
+  leather: THREE.MeshStandardMaterial;
+  fabric: THREE.MeshStandardMaterial;
+  skinLight: THREE.MeshStandardMaterial;
+  skinDeep: THREE.MeshStandardMaterial;
+  skinTan: THREE.MeshStandardMaterial;
+  latex: THREE.MeshStandardMaterial;
+  knit: THREE.MeshStandardMaterial;
+  hair: THREE.MeshStandardMaterial;
+  tattoo: THREE.MeshStandardMaterial;
+  tactical: THREE.MeshStandardMaterial;
+  combatLeather: THREE.MeshStandardMaterial;
+  cash: THREE.MeshStandardMaterial;
+  wood: THREE.MeshStandardMaterial;
+  water: THREE.MeshStandardMaterial;
+  lamp: THREE.MeshStandardMaterial;
+  ledBlue: THREE.MeshStandardMaterial;
+  hqBlack: THREE.MeshStandardMaterial;
   foliage: THREE.MeshStandardMaterial;
   rubber: THREE.MeshStandardMaterial;
 
@@ -138,14 +136,14 @@ export class MaterialLibrary {
     this.cash = pbrMaterial(tex.cash, { roughness: 0.7, metalness: 0.02 });
     this.wood = pbrMaterial(tex.wood, { roughness: 0.6, metalness: 0.05 });
     this.water = pbrMaterial(tex.water, { roughness: 0.12, metalness: 0.7, envMapIntensity: 1.8, transparent: true, opacity: 0.88 });
-    this.lamp = new THREE.MeshPhysicalMaterial({
+    this.lamp = new THREE.MeshStandardMaterial({
       color: 0xffe2a8,
       emissive: 0xffc978,
       emissiveIntensity: 1.8,
       roughness: 0.3,
       metalness: 0.1,
     });
-    this.ledBlue = new THREE.MeshPhysicalMaterial({
+    this.ledBlue = new THREE.MeshStandardMaterial({
       color: 0x123044,
       emissive: 0x2aa8ff,
       emissiveIntensity: 2.4,
@@ -159,7 +157,7 @@ export class MaterialLibrary {
   }
 
   private refreshMaps(tex: TextureLibrary): void {
-    const apply = (mat: THREE.MeshPhysicalMaterial, maps: TextureLibrary['asphalt']) => {
+    const apply = (mat: THREE.MeshStandardMaterial, maps: TextureLibrary['asphalt']) => {
       mat.map = maps.map;
       mat.normalMap = maps.normalMap;
       mat.roughnessMap = maps.roughnessMap;

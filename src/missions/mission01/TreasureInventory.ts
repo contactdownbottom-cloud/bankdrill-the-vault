@@ -99,15 +99,16 @@ export class TreasureInventory {
     visible: boolean,
   ): void {
     const mesh = new THREE.Group();
+    const source = kind === 'gold' ? this.mats.gold : this.mats.cash;
+    const glowMat = source.clone();
+    glowMat.emissive = new THREE.Color(kind === 'gold' ? 0xf3d77a : 0x9ad48a);
+    glowMat.emissiveIntensity = 0.55;
     const body = new THREE.Mesh(
       kind === 'gold' ? new THREE.BoxGeometry(0.55, 0.22, 0.32) : new THREE.BoxGeometry(0.48, 0.2, 0.3),
-      kind === 'gold' ? this.mats.gold : this.mats.cash,
+      glowMat,
     );
-    body.castShadow = true;
+    body.castShadow = false;
     mesh.add(body);
-    const glow = new THREE.PointLight(kind === 'gold' ? 0xf3d77a : 0x9ad48a, 2.4, 4, 2);
-    glow.position.y = 0.3;
-    mesh.add(glow);
     mesh.position.copy(pos);
     mesh.position.y += 0.22;
     mesh.visible = visible;
