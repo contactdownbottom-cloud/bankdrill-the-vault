@@ -4,6 +4,7 @@
 - **Total Assets:** 26 verified GLB 3D models + 9 PBR texture sets (73.72 MB total)
 - **Commercial Compliance:** 100% CC0 1.0 Universal (Public Domain Dedication). Zero NonCommercial (NC) assets included.
 - **Redistribution Rule:** Keep this license record with the project. Do **not** redistribute raw downloaded `.glb` or texture files as standalone products — ship them only integrated inside **BANKDRILL: THE VAULT**.
+- **Geographic reference:** Downtown street names, intersection topology, and the Genesee River corridor are reconstructed from public municipal maps and OpenStreetMap (© OpenStreetMap contributors, ODbL). OSM is used only as a layout reference. Game meshes, fictional landmark names, and interiors are original or CC0 assets. See `src/data/rochesterGeoRef.ts`.
 
 ## 01 — Downtown Rochester Architecture & Streetscape (12)
 

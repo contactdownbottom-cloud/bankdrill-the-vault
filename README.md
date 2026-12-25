@@ -26,7 +26,8 @@ npm run preview
 - Rapier 3D collision for players, partner, enemies, and the armored SUV, with AABB fallback if Rapier cannot start
 - GLB/GLTF and FBX loader with procedural fallbacks, plus cached Mint CC0 `.glb` models under `public/assets/models/`
 - WebGPU capability probe; gameplay currently stays on WebGL 2 because the post stack is WebGL-only
-- Day/night cycle and dynamic weather: clear, rain, storm, fog
+- Day/night cycle and dynamic weather: clear, rain, storm, fog, with daytime defaults, image-based lighting, and character fill/rim lights so operatives stay readable
+- Downtown streaming budgets with an optional Settings/HUD readout for active chunks, draw calls, and FPS
 - Connected downtown Rochester world: map boundary, Main / Broad / State / Exchange / St. Paul streets, city blocks, north-south Genesee River, Main Street Bridge, Broad Street Bridge, enterable parking garage, HQ plaza, and underground vault
 - Live downtown minimap and district HUD with Mission 01 objective markers
 - CC0 Poly Haven and ambientCG 1K PBR maps for downtown roads, weathered asphalt, sidewalks, plaza tiles, vault steel, brick, concrete, and glass facades
