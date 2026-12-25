@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { AABB } from '../core/types';
-import { groundHeight, resolveCollisions } from '../world/World';
+import { groundHeight } from '../world/World';
 import { clampToMap } from '../world/layout';
 import type { MaterialLibrary } from '../gfx/Materials';
+import type { PhysicsWorld } from '../physics/PhysicsWorld';
 
 export class ArmoredVehicle {
   group: THREE.Group;
@@ -21,47 +22,72 @@ export class ArmoredVehicle {
     this.sync();
   }
 
+  private addPart(geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Mesh {
+    const part = new THREE.Mesh(geo, mat);
+    part.position.set(x, y, z);
+    part.rotation.set(rx, ry, rz);
+    part.castShadow = true;
+    part.receiveShadow = true;
+    this.group.add(part);
+    return part;
+  }
+
   private build(): void {
     const bodyMat = new THREE.MeshPhysicalMaterial({
       color: 0x0d0d12,
-      metalness: 0.75,
-      roughness: 0.24,
-      clearcoat: 0.9,
-      envMapIntensity: 1.4,
+      metalness: 0.78,
+      roughness: 0.22,
+      clearcoat: 1,
+      clearcoatRoughness: 0.12,
+      envMapIntensity: 1.55,
     });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.7, 4.8), bodyMat);
-    body.position.y = 0.7;
-    body.castShadow = true;
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.7, 2.2), this.mats.blackGlass);
-    cabin.position.set(0, 1.25, -0.2);
-    const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.28, 0.3), this.mats.steel);
-    bumper.position.set(0, 0.5, 2.4);
-    const gold = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.06, 4.6), this.mats.gold);
-    gold.position.y = 1.05;
-    this.group.add(body, cabin, bumper, gold);
-    const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 12);
-    const positions = [
-      [-0.95, 0.38, 1.5],
-      [0.95, 0.38, 1.5],
-      [-0.95, 0.38, -1.5],
-      [0.95, 0.38, -1.5],
+    const trim = this.mats.steel;
+    const gold = this.mats.gold;
+    const glass = this.mats.blackGlass;
+    const rubber = this.mats.rubber;
+
+    this.addPart(new THREE.BoxGeometry(2.02, 0.42, 4.55), bodyMat, 0, 0.62, 0);
+    this.addPart(new THREE.BoxGeometry(1.92, 0.28, 1.55), bodyMat, 0, 0.92, 1.48);
+    this.addPart(new THREE.BoxGeometry(1.88, 0.78, 2.05), bodyMat, 0, 1.22, -0.28);
+    this.addPart(new THREE.BoxGeometry(1.78, 0.08, 1.92), bodyMat, 0, 1.64, -0.28);
+    this.addPart(new THREE.BoxGeometry(1.7, 0.52, 0.08), glass, 0, 1.28, 0.72);
+    this.addPart(new THREE.BoxGeometry(1.7, 0.46, 0.08), glass, 0, 1.28, -1.28);
+    this.addPart(new THREE.BoxGeometry(0.08, 0.5, 1.7), glass, -0.92, 1.28, -0.28);
+    this.addPart(new THREE.BoxGeometry(0.08, 0.5, 1.7), glass, 0.92, 1.28, -0.28);
+    this.addPart(new THREE.BoxGeometry(2.16, 0.22, 0.28), trim, 0, 0.42, 2.38);
+    this.addPart(new THREE.BoxGeometry(2.12, 0.2, 0.24), trim, 0, 0.44, -2.32);
+    this.addPart(new THREE.BoxGeometry(2.08, 0.05, 4.35), gold, 0, 1.05, 0);
+    this.addPart(new THREE.BoxGeometry(0.18, 0.12, 0.28), trim, -1.08, 1.18, 0.62);
+    this.addPart(new THREE.BoxGeometry(0.18, 0.12, 0.28), trim, 1.08, 1.18, 0.62);
+    this.addPart(new THREE.BoxGeometry(0.42, 0.08, 0.22), gold, 0, 0.98, 2.18);
+    this.addPart(new THREE.CylinderGeometry(0.07, 0.07, 0.18, 12), trim, -0.72, 0.28, -2.28, Math.PI / 2);
+    this.addPart(new THREE.CylinderGeometry(0.07, 0.07, 0.18, 12), trim, 0.72, 0.28, -2.28, Math.PI / 2);
+
+    const tireGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 24);
+    const rimGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.32, 16);
+    const hubGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.34, 12);
+    const positions: Array<[number, number, number]> = [
+      [-0.98, 0.4, 1.48],
+      [0.98, 0.4, 1.48],
+      [-0.98, 0.4, -1.48],
+      [0.98, 0.4, -1.48],
     ];
     for (const p of positions) {
-      const w = new THREE.Mesh(wheelGeo, this.mats.rubber);
-      w.rotation.z = Math.PI / 2;
-      w.position.set(p[0], p[1], p[2]);
-      this.group.add(w);
+      this.addPart(tireGeo, rubber, p[0], p[1], p[2], 0, 0, Math.PI / 2);
+      this.addPart(rimGeo, trim, p[0], p[1], p[2], 0, 0, Math.PI / 2);
+      this.addPart(hubGeo, gold, p[0], p[1], p[2], 0, 0, Math.PI / 2);
+      this.addPart(new THREE.TorusGeometry(0.42, 0.05, 8, 20), bodyMat, p[0] > 0 ? 0.92 : -0.92, 0.58, p[2], 0, Math.PI / 2, 0);
     }
-    for (const x of [-0.7, 0.7]) {
+
+    for (const x of [-0.68, 0.68]) {
       const light = new THREE.SpotLight(0xfff1cc, 0, 36, 0.5, 0.4, 1.4);
-      light.position.set(x, 0.7, 2.3);
+      light.position.set(x, 0.72, 2.28);
       light.target.position.set(x, 0.2, 10);
       this.group.add(light);
       this.group.add(light.target);
       this.headlights.push(light);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), this.mats.lamp);
-      lamp.position.set(x, 0.7, 2.42);
-      this.group.add(lamp);
+      this.addPart(new THREE.SphereGeometry(0.11, 16, 12), this.mats.lamp, x, 0.72, 2.36);
+      this.addPart(new THREE.BoxGeometry(0.28, 0.1, 0.06), this.mats.lamp, x, 0.7, -2.38);
     }
   }
 
@@ -69,7 +95,7 @@ export class ArmoredVehicle {
     for (const h of this.headlights) h.intensity = on ? 18 : 0;
   }
 
-  update(dt: number, throttle: number, steer: number, brake: boolean, colliders: AABB[]): void {
+  update(dt: number, throttle: number, steer: number, brake: boolean, colliders: AABB[], physics: PhysicsWorld): void {
     const accel = 14;
     const max = 28;
     if (brake) this.speed = THREE.MathUtils.damp(this.speed, 0, 6, dt);
@@ -77,11 +103,11 @@ export class ArmoredVehicle {
     this.speed *= 1 - 0.6 * dt;
     this.speed = THREE.MathUtils.clamp(this.speed, -10, max);
     this.yaw -= steer * dt * (0.9 + Math.abs(this.speed) * 0.04) * Math.sign(this.speed || 1);
-    this.position.x += Math.sin(this.yaw) * this.speed * dt;
-    this.position.z += Math.cos(this.yaw) * this.speed * dt;
+    const vel = new THREE.Vector3(Math.sin(this.yaw) * this.speed, 0, Math.cos(this.yaw) * this.speed);
+    physics.applyMotion('vehicle', this.position, vel, dt, 1.35, 1.6, colliders);
     clampToMap(this.position, 1.6);
-    resolveCollisions(this.position, 1.5, 1.6, colliders);
     this.position.y = groundHeight(this.position.x, this.position.z, this.position.y);
+    physics.place('vehicle', this.position, 1.35, 1.6);
     this.sync();
   }
 

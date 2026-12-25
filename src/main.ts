@@ -46,3 +46,22 @@ const game = new Game(canvas, ui);
     rank: game.save.missionRanks.m1 ?? null,
   }),
 };
+(window as unknown as { bankdrillUI: unknown }).bankdrillUI = {
+  screen: () => game.screen,
+  save: () => ({
+    unlocked: game.save.campaignUnlocked,
+    completed: game.save.campaignCompleted,
+    currency: game.save.currency,
+    character: game.save.selectedCharacter,
+    ranks: game.save.missionRanks,
+  }),
+};
+(window as unknown as { bankdrillRuntime: unknown }).bankdrillRuntime = {
+  physics: () => ({
+    backend: game.physics.backend,
+    ready: game.physics.ready,
+    colliders: game.physics.colliderCount,
+  }),
+  renderer: () => game.rendererInfo,
+  assets: () => game.assets.results,
+};

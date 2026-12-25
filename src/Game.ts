@@ -31,13 +31,24 @@ import { UI } from './ui/UI';
 import { ArmoredVehicle } from './vehicle/Vehicle';
 import { AmbientLife } from './world/Ambient';
 import { WeatherSystem } from './world/Weather';
-import { WorldBuilder, groundHeight, resolveCollisions, type WorldData } from './world/World';
+import { WorldBuilder, groundHeight, type WorldData } from './world/World';
+import { AssetLoader } from './assets/AssetLoader';
+import { createGameRenderer, probeWebGPU, type RendererBackendInfo } from './gfx/RendererBackend';
+import { PhysicsWorld } from './physics/PhysicsWorld';
 import { clampToMap, inRiverChannel, nearBoundary, PATROL_POINT, RIVER_HALF, RIVER_X } from './world/layout';
 import { Minimap } from './ui/Minimap';
 import { Mission01GameMode, type Mission01Host } from './missions/mission01/Mission01GameMode';
 import { Mission01Manager } from './missions/mission01/Mission01Manager';
 import type { Mission01Debrief } from './missions/mission01/types';
 import type { IntruderActor } from './missions/mission01/types';
+import {
+  currencyForMissionRank,
+  maxArmor,
+  maxHealth,
+  rankFromMissionScore,
+  resetCampaignProgress,
+  type MissionResult,
+} from './core/Progression';
 
 interface WeaponState {
   id: WeaponId;
@@ -55,7 +66,9 @@ interface Actor {
   vel: THREE.Vector3;
   yaw: number;
   health: number;
+  maxHealth: number;
   armor: number;
+  maxArmor: number;
   downed: boolean;
   revive: number;
   crouch: boolean;
@@ -89,6 +102,9 @@ interface Enemy {
 export class Game {
   canvas: HTMLCanvasElement;
   renderer: THREE.WebGLRenderer;
+  rendererInfo: RendererBackendInfo;
+  physics = new PhysicsWorld();
+  assets = new AssetLoader();
   scene = new THREE.Scene();
   save: SaveData;
   input: InputManager;
@@ -105,6 +121,11 @@ export class Game {
   cameras: BankdrillCameraSystem[] = [];
   cameraSettings: BankdrillCameraSettings = loadCameraSettings();
   cameraSettingsFromPause = false;
+  inventoryFromPause = false;
+  progressFromPause = false;
+  inventoryReturn: 'title' | 'character' | 'pause' = 'title';
+  lastFailedMission = 1;
+  lastCompletedMission = 1;
   post: PostFX[] = [];
   players: Actor[] = [];
   partner: Actor | null = null;
@@ -145,15 +166,12 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.canvas = canvas;
     this.save = loadSave();
-    this.renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      powerPreference: 'high-performance',
-      alpha: false,
-    });
+    const created = createGameRenderer(canvas);
+    this.renderer = created.renderer;
+    this.rendererInfo = created.info;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.32;
+    this.renderer.toneMappingExposure = 1.38;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
@@ -185,7 +203,7 @@ export class Game {
     this.audio = new AudioEngine(this.save.audio);
     this.ui = new UI(uiRoot, this.save, {
       onNewCampaign: () => this.beginSelect('campaign', true),
-      onContinue: () => this.beginSelect('campaign', false),
+      onContinue: () => this.continueCampaign(),
       onCoop: () => this.beginSelect('coop', false),
       onFreeRoam: () => this.startFreeRoam(),
       onSettings: () => this.openSettings(),
@@ -211,8 +229,16 @@ export class Game {
         writeSave(this.save);
         this.mission01.chooseOperative({ character, mode: this.mode });
       },
-      onRetryMission: () => this.mission01.retry(),
+      onRetryMission: () => {
+        if (this.lastFailedMission === 1) this.mission01.retry();
+        else this.startMission(this.lastFailedMission);
+      },
       onLaunchMission02: () => this.startMission(2),
+      onNextMission: () => this.startMission(Math.min(10, this.lastCompletedMission + 1)),
+      onOpenInventory: () => this.openInventory(),
+      onOpenProgress: () => this.openProgress(),
+      onInventoryBack: () => this.closeInventory(),
+      onProgressBack: () => this.closeProgress(),
     });
     this.minimap = new Minimap(uiRoot);
 
@@ -236,6 +262,13 @@ export class Game {
       if (this.screen === 'playing') this.input.requestLock();
     });
     this.renderer.setAnimationLoop(() => this.frame());
+    void this.bootRuntime();
+  }
+
+  private async bootRuntime(): Promise<void> {
+    await this.physics.init(this.world.colliders);
+    this.rendererInfo = await probeWebGPU(this.rendererInfo);
+    await this.assets.preloadCatalog();
   }
 
   private buildEnvironment(): void {
@@ -253,11 +286,17 @@ export class Game {
     this.audio.ui();
     this.mode = mode;
     this.save.lastMode = mode;
-    if (reset) {
-      this.save.campaignUnlocked = 1;
-      this.save.campaignCompleted = [];
-    }
+    if (reset) resetCampaignProgress(this.save);
     writeSave(this.save);
+    this.screen = 'character';
+    this.ui.refreshLists();
+    this.ui.show('character');
+  }
+
+  private continueCampaign(): void {
+    void this.audio.unlock();
+    this.audio.ui();
+    this.mode = this.save.lastMode;
     this.screen = 'character';
     this.ui.refreshLists();
     this.ui.show('character');
@@ -281,6 +320,7 @@ export class Game {
     if (!def) return;
     void this.audio.unlock();
     this.freeRoam = false;
+    this.save.lastMissionId = id;
     if (id === 1) {
       this.startMission01();
       return;
@@ -351,6 +391,7 @@ export class Game {
         this.input.requestLock();
       },
       showSuccess: (debrief) => {
+        this.lastCompletedMission = 1;
         this.screen = 'missionComplete';
         this.ui.setMission01Debrief(debrief);
         this.ui.show('complete');
@@ -358,6 +399,7 @@ export class Game {
         this.mission = null;
       },
       showFailure: (debrief) => {
+        this.lastFailedMission = 1;
         this.screen = 'missionFailed';
         this.ui.setMission01Debrief(debrief);
         this.ui.show('failed');
@@ -389,6 +431,7 @@ export class Game {
     this.save.scores.m1 = Math.max(this.save.scores.m1 ?? 0, debrief.score);
     this.save.currency += debrief.currencyAwarded;
     this.save.missionRanks.m1 = debrief.rank;
+    this.save.lastMissionId = 1;
     unlockAchievement(this.save, 'mission-1');
     writeSave(this.save);
   }
@@ -428,6 +471,7 @@ export class Game {
     this.vehicle.speed = 0;
     this.vehicle.occupied = false;
     this.vehicle.sync();
+    this.physics.place('vehicle', this.vehicle.position, 1.35, 1.6);
     this.cameras[0].resetForSpawn(0);
     this.cameras[1].resetForSpawn(0);
     this.cameras[0].applySettings(this.cameraSettings);
@@ -448,8 +492,10 @@ export class Game {
       pos: new THREE.Vector3(spawn.x, spawn.y, spawn.z),
       vel: new THREE.Vector3(),
       yaw: 0,
-      health: 100 + this.save.upgrades.health * 10,
-      armor: 40 + this.save.upgrades.armor * 8,
+      health: maxHealth(this.save),
+      maxHealth: maxHealth(this.save),
+      armor: maxArmor(this.save),
+      maxArmor: maxArmor(this.save),
       downed: false,
       revive: 0,
       crouch: false,
@@ -522,6 +568,69 @@ export class Game {
       cover: pos.clone(),
       alive: true,
     });
+  }
+
+  private openInventory(): void {
+    this.audio.ui();
+    this.inventoryFromPause = this.players.length > 0 && (this.screen === 'playing' || this.screen === 'paused' || this.inventoryFromPause);
+    this.inventoryReturn = this.inventoryFromPause ? 'pause' : this.screen === 'character' ? 'character' : 'title';
+    if (this.screen === 'playing') {
+      this.inventoryFromPause = true;
+      this.inventoryReturn = 'pause';
+    }
+    this.screen = 'inventory';
+    this.ui.mountInventory();
+    this.ui.show('inventory');
+    this.input.exitLock();
+  }
+
+  private closeInventory(): void {
+    writeSave(this.save);
+    this.applyLoadoutUpgrades();
+    if (this.inventoryReturn === 'pause' && this.players.length > 0) {
+      this.screen = 'paused';
+      this.ui.show('pause');
+      return;
+    }
+    if (this.inventoryReturn === 'character') {
+      this.screen = 'character';
+      this.ui.show('character');
+      return;
+    }
+    this.screen = 'title';
+    this.ui.refreshLists();
+    this.ui.show('title');
+  }
+
+  private applyLoadoutUpgrades(): void {
+    for (const actor of [...this.players, ...(this.partner ? [this.partner] : [])]) {
+      const nextHealth = maxHealth(this.save);
+      const nextArmor = maxArmor(this.save);
+      actor.health += Math.max(0, nextHealth - actor.maxHealth);
+      actor.armor += Math.max(0, nextArmor - actor.maxArmor);
+      actor.maxHealth = nextHealth;
+      actor.maxArmor = nextArmor;
+    }
+  }
+
+  private openProgress(): void {
+    this.audio.ui();
+    this.progressFromPause = this.players.length > 0 && (this.screen === 'playing' || this.screen === 'paused' || this.progressFromPause);
+    this.screen = 'progress';
+    this.ui.refreshLists();
+    this.ui.show('progress');
+    this.input.exitLock();
+  }
+
+  private closeProgress(): void {
+    if (this.progressFromPause && this.players.length > 0) {
+      this.screen = 'paused';
+      this.ui.show('pause');
+      return;
+    }
+    this.screen = 'title';
+    this.ui.show('title');
+    this.ui.refreshLists();
   }
 
   private openSettings(): void {
@@ -650,7 +759,10 @@ export class Game {
     this.screen = 'title';
     this.paused = false;
     this.settingsFromPause = false;
+    this.inventoryFromPause = false;
+    this.progressFromPause = false;
     this.mission = null;
+    this.ui.refreshLists();
     this.ui.show('title');
     this.input.exitLock();
     writeSave(this.save);
@@ -686,15 +798,17 @@ export class Game {
     const rotor = this.world.helicopter.getObjectByName('rotor');
     if (rotor) rotor.rotation.y += dt * 8;
     this.animateVault(dt);
+    this.physics.step();
     this.vehicle.setHeadlights(this.weather.timeOfDay > 0.75 || this.weather.timeOfDay < 0.25);
 
     if (this.players[0]) {
       this.playerLight.position.set(this.players[0].pos.x, this.players[0].pos.y + 2.4, this.players[0].pos.z);
     }
+    if (this.screen === 'playing') this.save.playTime += dt;
     if (this.screen === 'playing' && this.mission01.phase !== 'failure') this.updatePlay(dt, elapsed);
     else if (this.mission01.inCinematic || this.mission01.phase === 'failure') {
       this.mission01.updateCinematic(Math.min(0.25, elapsed), window.innerWidth / window.innerHeight);
-    } else if (this.players.length > 0 && (this.screen === 'paused' || this.screen === 'settings' || this.screen === 'cameraSettings')) {
+    } else if (this.players.length > 0 && (this.screen === 'paused' || this.screen === 'settings' || this.screen === 'cameraSettings' || this.screen === 'inventory' || this.screen === 'progress')) {
       this.previewCameras(dt);
     } else this.updateMenuCamera(dt);
 
@@ -710,7 +824,7 @@ export class Game {
       this.updateActorCamera(actor, cam, {
         moveX: 0, moveY: 0, lookX: 0, lookY: 0, sprint: false, jump: false, crouch: false, interact: false,
         reload: false, aim: actor.aiming, fire: false, wheel: false, switchWeapon: false, melee: false, pause: false,
-        vehicle: false, shoulder: false, cameraMode: false, cinematicDrive: false, ability: false, weaponSlot: 0, scroll: 0,
+        vehicle: false, shoulder: false, cameraMode: false, cinematicDrive: false, inventory: false, ability: false, weaponSlot: 0, scroll: 0,
       }, dt, actor.aiming);
     }
   }
@@ -719,9 +833,9 @@ export class Game {
     this.lastTime += dt;
     const cam = this.cameras[0].camera;
     const t = this.lastTime * 0.12;
-    cam.position.set(Math.sin(t) * 28, 10, 18 + Math.cos(t) * 10);
-    cam.lookAt(0, 8, -30);
-    cam.fov = 62;
+    cam.position.set(Math.sin(t) * 22, 6.8 + Math.sin(t * 0.65) * 1.1, 15 + Math.cos(t) * 8);
+    cam.lookAt(0, 7.2, -32);
+    cam.fov = 54;
     cam.aspect = window.innerWidth / window.innerHeight;
     cam.updateProjectionMatrix();
   }
@@ -733,6 +847,10 @@ export class Game {
       this.screen = 'paused';
       this.ui.show('pause');
       this.input.exitLock();
+      return;
+    }
+    if (inputs.some((i) => i.inventory)) {
+      this.openInventory();
       return;
     }
 
@@ -792,6 +910,7 @@ export class Game {
       actor.anim = 'drive';
       actor.pos.copy(this.vehicle.position);
       actor.rig.root.visible = false;
+      if (this.partner && actor.index === 0) this.partner.rig.root.visible = false;
       if (input.cameraMode || input.cinematicDrive) cam.toggleCinematicDriving();
       this.updateActorCamera(actor, cam, input, dt, false);
       return;
@@ -829,9 +948,8 @@ export class Game {
       actor.grounded = false;
     }
     actor.vel.y -= 18 * dt;
-    actor.pos.addScaledVector(actor.vel, dt);
     const height = actor.crouch ? 1.2 : 1.75;
-    resolveCollisions(actor.pos, 0.38, height, this.world.colliders);
+    this.physics.applyMotion(`player-${actor.index}`, actor.pos, actor.vel, dt, 0.38, height, this.world.colliders);
     this.containActor(actor.pos, 0.5);
     const gy = groundHeight(actor.pos.x, actor.pos.z, actor.pos.y);
     if (actor.pos.y <= gy) {
@@ -1082,7 +1200,9 @@ export class Game {
     if (actor.character === 'guardOne') {
       actor.abilityActive = 3.2;
       const dash = new THREE.Vector3(-Math.sin(actor.yaw), 0, -Math.cos(actor.yaw));
-      actor.pos.addScaledVector(dash, 4.5);
+      const dashDt = 1 / 60;
+      dash.multiplyScalar(4.5 / dashDt);
+      this.physics.applyMotion(`player-${actor.index}`, actor.pos, dash, dashDt, 0.38, 1.75, this.world.colliders);
     } else {
       actor.abilityActive = 4.5;
     }
@@ -1117,11 +1237,14 @@ export class Game {
       const idx = floors.findIndex((f) => Math.abs(actor.pos.y - f) < 1.2);
       const next = floors[(Math.max(0, idx) + 1) % floors.length];
       actor.pos.set(13.2, next === -10 ? -10 : next, next === -10 ? -30 : -46);
+      this.physics.place(`player-${actor.index}`, actor.pos, 0.38, 1.75);
       this.ui.toast(next === -10 ? 'Vault Level' : `Floor ${next}`);
     } else if (best.id === 'stairs-vault') {
       actor.pos.set(0, -10, -28);
+      this.physics.place(`player-${actor.index}`, actor.pos, 0.38, 1.75);
     } else if (best.id === 'stairs-up') {
       actor.pos.set(0, 0, -50);
+      this.physics.place(`player-${actor.index}`, actor.pos, 0.38, 1.75);
     } else if (best.kind === 'vault') {
       this.vaultOpen = !this.vaultOpen;
     } else if (best.kind === 'civilian' || best.kind === 'vip') {
@@ -1158,6 +1281,7 @@ export class Game {
       const exitX = this.vehicle.position.x + 2.2;
       const exitZ = this.vehicle.position.z;
       actor.pos.set(exitX, groundHeight(exitX, exitZ, this.vehicle.position.y), exitZ);
+      this.physics.place(`player-${actor.index}`, actor.pos, 0.38, 1.75);
       actor.rig.root.visible = true;
       this.cameras[actor.index]?.beginBlendFrom(this.cameras[actor.index].camera, 0.55);
       return;
@@ -1174,7 +1298,7 @@ export class Game {
     const throttle = -input.moveY;
     const steer = input.moveX;
     const prevSpeed = this.vehicle.speed;
-    this.vehicle.update(dt, throttle, steer, input.crouch, this.world.colliders);
+    this.vehicle.update(dt, throttle, steer, input.crouch, this.world.colliders, this.physics);
     if (Math.abs(prevSpeed) - Math.abs(this.vehicle.speed) > 4.5) {
       for (const cam of this.cameras) cam.addTrauma(0.35);
     }
@@ -1187,12 +1311,13 @@ export class Game {
   private updatePartner(partner: Actor, dt: number): void {
     const player = this.players[0];
     if (!player) return;
+    partner.rig.root.visible = !player.inVehicle;
     if (player.downed && partner.pos.distanceTo(player.pos) < 2.2) {
       player.revive += dt * 0.45;
       partner.anim = 'revive';
       if (player.revive >= 1) {
         player.downed = false;
-        player.health = 45;
+        player.health = Math.round(player.maxHealth * 0.45);
       }
     } else {
       const target = this.nearestCombatant(partner.pos) ?? player;
@@ -1206,12 +1331,14 @@ export class Game {
       }
       if (to.length() > 2.2) {
         to.normalize();
-        partner.pos.addScaledVector(to, 4.4 * dt);
         partner.yaw = Math.atan2(to.x, to.z);
         partner.anim = 'walk';
+        const vel = to.multiplyScalar(4.4);
+        vel.y = 0;
+        this.physics.applyMotion('partner', partner.pos, vel, dt, 0.38, 1.75, this.world.colliders);
       } else partner.anim = 'aim';
       partner.pos.y = groundHeight(partner.pos.x, partner.pos.z, partner.pos.y);
-      resolveCollisions(partner.pos, 0.38, 1.75, this.world.colliders);
+      this.physics.place('partner', partner.pos, 0.38, 1.75);
       this.containActor(partner.pos, 0.5);
       const enemy = this.nearestCombatant(partner.pos);
       if (enemy && partner.pos.distanceTo(enemy.pos) < 28) {
@@ -1232,15 +1359,16 @@ export class Game {
         actor.revive += dt * 0.4;
         if (actor.revive >= 1) {
           actor.downed = false;
-          actor.health = 50;
+          actor.health = Math.round(actor.maxHealth * 0.5);
         }
       }
     }
     if (actor.revive > 8) {
       actor.downed = false;
-      actor.health = 40;
+      actor.health = Math.round(actor.maxHealth * 0.4);
       const spawn = this.mission?.spawn ?? { x: 0, y: 0, z: 8 };
       actor.pos.set(spawn.x, spawn.y, spawn.z);
+      this.physics.place(`player-${actor.index}`, actor.pos, 0.38, 1.75);
     }
   }
 
@@ -1297,11 +1425,13 @@ export class Game {
       if (dir.length() > 1.6) {
         dir.normalize();
         const spd = e.kind === 'heavy' || e.kind === 'boss' ? 2.6 : e.kind === 'sniper' ? 2.2 : 3.5;
-        e.pos.addScaledVector(dir, spd * dt);
         e.yaw = Math.atan2(dir.x, dir.z);
+        const vel = dir.multiplyScalar(spd);
+        vel.y = 0;
+        this.physics.applyMotion(`enemy-${this.enemies.indexOf(e)}`, e.pos, vel, dt, 0.4, 1.75, this.world.colliders);
       }
       e.pos.y = groundHeight(e.pos.x, e.pos.z, e.pos.y);
-      resolveCollisions(e.pos, 0.4, 1.75, this.world.colliders);
+      this.physics.place(`enemy-${this.enemies.indexOf(e)}`, e.pos, 0.4, 1.75);
       this.containActor(e.pos, 0.5);
       e.fireCd -= dt;
       if (see && e.fireCd <= 0 && best < (e.kind === 'sniper' ? 60 : 28)) {
@@ -1347,18 +1477,56 @@ export class Game {
     const id = this.mission.id;
     if (!this.save.campaignCompleted.includes(id)) this.save.campaignCompleted.push(id);
     this.save.campaignUnlocked = Math.max(this.save.campaignUnlocked, Math.min(10, id + 1));
-    this.save.scores[this.mission.key] = Math.max(this.save.scores[this.mission.key] ?? 0, this.score + Math.floor(this.missionTimer));
+    const finalScore = this.score + Math.floor(this.missionTimer);
+    const rank = rankFromMissionScore(finalScore, this.missionTimer, this.mission.timeLimit);
+    const awarded = currencyForMissionRank(rank, finalScore);
+    this.save.scores[this.mission.key] = Math.max(this.save.scores[this.mission.key] ?? 0, finalScore);
+    this.save.missionRanks[this.mission.key] = rank;
+    this.save.currency += awarded;
+    this.save.lastMissionId = id;
+    this.lastCompletedMission = id;
     unlockAchievement(this.save, `mission-${id}`);
-    if (this.save.campaignCompleted.length >= 10) unlockAchievement(this.save, 'vault-legend');
+    const campaignDone = this.save.campaignCompleted.length >= 10;
+    if (campaignDone) unlockAchievement(this.save, 'vault-legend');
     writeSave(this.save);
-    this.screen = 'missionComplete';
-    this.ui.setComplete(`${this.mission.title} secured. Score ${this.score}.`);
-    this.ui.show('complete');
-    this.input.exitLock();
+    const result: MissionResult = {
+      success: true,
+      missionId: id,
+      title: this.mission.title,
+      location: this.mission.location,
+      score: finalScore,
+      rank,
+      currencyAwarded: awarded,
+      currencyTotal: this.save.currency,
+      remainingTime: this.missionTimer,
+      rescued: this.rescued,
+      goldRecovered: this.goldRecovered,
+      wavesCleared: this.wave,
+      waveTotal: this.mission.waves,
+      lines: [
+        { label: 'Combat Score', value: this.score },
+        { label: 'Time Bonus', value: Math.floor(this.missionTimer) },
+        { label: 'Civilian Rescues', value: this.rescued * 150 },
+        { label: 'Treasure / Objective', value: (this.goldRecovered + this.nodes + this.crates) * 120 },
+      ],
+      unlockedNext: id < 10 ? id + 1 : null,
+      campaignComplete: campaignDone,
+    };
     this.mission = null;
+    this.input.exitLock();
+    if (campaignDone) {
+      this.screen = 'campaignComplete';
+      this.ui.setCampaignComplete();
+      this.ui.show('campaign-complete');
+      return;
+    }
+    this.screen = 'missionComplete';
+    this.ui.setMissionResult(result);
+    this.ui.show('complete');
   }
 
   private failMission(reason: string): void {
+    this.lastFailedMission = this.mission?.id ?? 1;
     this.screen = 'missionFailed';
     this.ui.setFailed(reason);
     this.ui.show('failed');
@@ -1374,7 +1542,9 @@ export class Game {
     this.ui.setWheel(this.input.sample(0, this.mode === 'coop').wheel, w.id);
     this.ui.updateHud({
       health: p.health,
+      maxHealth: p.maxHealth,
       armor: p.armor,
+      maxArmor: p.maxArmor,
       ability: p.ability * 100,
       abilityName: p.character === 'guardOne' ? 'Precision Focus' : 'Shield Overdrive',
       weapon: WEAPONS[w.id].name,
@@ -1385,16 +1555,18 @@ export class Game {
       timer: this.freeRoam ? 0 : Math.max(0, this.missionTimer),
       prompt,
       fps: this.fps,
-      frameMs: this.frameMs,
+      frameMs: this.fps > 0 ? 1000 / this.fps : this.frameMs,
       weather: this.weather.kind,
       timeName: this.weather.timeName(),
       hit: this.hitMarker > 0,
       ads: p.aiming,
       downed: p.downed,
       score: this.score,
+      currency: this.save.currency,
       glyphs: this.input.glyphs(0),
       cameraLabel: this.cameras[0]?.hudLabel() ?? 'Standard Third-Person · Right Shoulder',
       cameraLabelP2: this.cameras[1]?.hudLabel() ?? '',
+      backend: `${this.physics.backend === 'rapier' ? 'Rapier' : 'AABB'} · ${this.rendererInfo.backend === 'webgl2' ? 'WebGL 2' : 'WebGL'}`,
       coop: this.mode === 'coop',
       character: p.character,
       partnerCharacter: (this.players[1] ?? this.partner)?.character ?? (p.character === 'guardOne' ? 'guardTwo' : 'guardOne'),
@@ -1488,7 +1660,7 @@ export class Game {
           ? this.mission01.updateCinematic(0, w / h)
           : this.mission01.cinematic.camera
         : null;
-    const inGameView = this.players.length > 0 && (this.screen === 'playing' || this.screen === 'paused' || this.screen === 'settings' || this.screen === 'cameraSettings');
+    const inGameView = this.players.length > 0 && (this.screen === 'playing' || this.screen === 'paused' || this.screen === 'settings' || this.screen === 'cameraSettings' || this.screen === 'inventory' || this.screen === 'progress');
     if (inGameView && this.mode === 'coop' && this.players.length > 1) {
       this.renderer.setScissorTest(true);
       this.renderer.setViewport(0, 0, w / 2, h);
