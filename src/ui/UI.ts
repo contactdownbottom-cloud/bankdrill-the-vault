@@ -10,6 +10,7 @@ import {
   type WeatherKind,
 } from '../core/types';
 import type { ButtonGlyphs } from '../core/Input';
+import { CHARACTER_ASSETS, characterPicture } from '../characters/assets';
 
 export interface HudState {
   health: number;
@@ -33,6 +34,8 @@ export interface HudState {
   score: number;
   glyphs: ButtonGlyphs;
   coop: boolean;
+  character: CharacterId;
+  partnerCharacter: CharacterId;
   p2?: {
     health: number;
     armor: number;
@@ -84,16 +87,24 @@ export class UI {
     this.root.innerHTML = `
       <div class="screen" id="screen-title">
         <div class="panel">
-          <div class="brand">Rochester, NY · Headquarters Defense</div>
-          <h1>BANKDRILL</h1>
-          <h2>THE VAULT</h2>
-          <p class="sub">Third-person urban action across downtown Rochester and the underground vault complex.</p>
-          <div class="menu-col">
-            <button class="menu-btn" data-act="continue">Continue Campaign</button>
-            <button class="menu-btn" data-act="new">New Campaign</button>
-            <button class="menu-btn" data-act="coop">Local 2-Player Co-op</button>
-            <button class="menu-btn" data-act="roam">Free Roam Headquarters</button>
-            <button class="menu-btn" data-act="settings">Settings</button>
+          <div class="title-layout">
+            <div>
+              <div class="brand">Rochester, NY · Headquarters Defense</div>
+              <h1>BANKDRILL</h1>
+              <h2>THE VAULT</h2>
+              <p class="sub">Third-person urban action across downtown Rochester and the underground vault complex.</p>
+              <div class="menu-col">
+                <button class="menu-btn" data-act="continue">Continue Campaign</button>
+                <button class="menu-btn" data-act="new">New Campaign</button>
+                <button class="menu-btn" data-act="coop">Local 2-Player Co-op</button>
+                <button class="menu-btn" data-act="roam">Free Roam Headquarters</button>
+                <button class="menu-btn" data-act="settings">Settings</button>
+              </div>
+            </div>
+            <div class="title-heroes">
+              ${characterPicture('guardOne', 'full', 'title-hero')}
+              ${characterPicture('guardTwo', 'full', 'title-hero')}
+            </div>
           </div>
         </div>
       </div>
@@ -103,10 +114,12 @@ export class UI {
           <h2>Playable Guards</h2>
           <div class="row">
             <div class="card" data-char="guardOne">
+              <div class="card-art">${characterPicture('guardOne', 'full', 'card-hero')}</div>
               <h3>Guard One</h3>
               <p class="muted">Athletic operative. Precision Focus and Tactical Dash. Optional balaclava. Pistol and SMG specialist.</p>
             </div>
             <div class="card" data-char="guardTwo">
+              <div class="card-art">${characterPicture('guardTwo', 'full', 'card-hero')}</div>
               <h3>Guard Two</h3>
               <p class="muted">Heavy armored operative. Ballistic Shield Overdrive and Heavy Suppression. Signature gold AK-47.</p>
             </div>
@@ -122,6 +135,7 @@ export class UI {
         <div class="panel">
           <div class="brand">Armory</div>
           <h2>Loadout & Appearance</h2>
+          <div class="armory-hero" id="armory-hero"></div>
           <div class="settings-grid" id="armory-grid"></div>
           <button class="menu-btn" data-act="armory-back">Back</button>
         </div>
@@ -199,10 +213,12 @@ export class UI {
           <p class="sub">Select Guard One or Guard Two, then drop straight into the headquarters fight.</p>
           <div class="row">
             <div class="card selected" data-m1-char="guardOne">
+              <div class="card-art">${characterPicture('guardOne', 'full', 'card-hero')}</div>
               <h3>Guard One</h3>
               <p class="muted">Athletic operative. Precision Focus and Tactical Dash.</p>
             </div>
             <div class="card" data-m1-char="guardTwo">
+              <div class="card-art">${characterPicture('guardTwo', 'full', 'card-hero')}</div>
               <h3>Guard Two</h3>
               <p class="muted">Heavy armored operative. Ballistic Shield and gold AK-47.</p>
             </div>
@@ -216,8 +232,22 @@ export class UI {
       </div>
       <div class="hud hidden" id="hud">
         <div class="hud-tl">
-          <div class="stat-label">Operative</div>
-          <div class="stat-value" id="hud-name">Guard One</div>
+          <div class="hud-badges">
+            <div class="hud-badge" id="hud-badge-p1">
+              ${characterPicture('guardOne', 'portrait', 'hud-portrait')}
+              <div>
+                <div class="stat-label">Operative</div>
+                <div class="stat-value" id="hud-name">Guard One</div>
+              </div>
+            </div>
+            <div class="hud-badge partner" id="hud-badge-partner">
+              ${characterPicture('guardTwo', 'portrait', 'hud-portrait')}
+              <div>
+                <div class="stat-label" id="hud-partner-role">Partner</div>
+                <div class="stat-value" id="hud-partner-name">Guard Two</div>
+              </div>
+            </div>
+          </div>
           <div class="stat-label">Health</div>
           <div class="bar hp"><span id="hud-hp"></span></div>
           <div class="stat-label">Armor</div>
@@ -473,6 +503,29 @@ export class UI {
       (this.root.querySelector('#hud-p2-hp') as HTMLElement).style.width = `${state.p2.health}%`;
       (this.root.querySelector('#hud-p2-ammo') as HTMLElement).textContent = `${state.p2.weapon}  ${state.p2.mag}/${state.p2.reserve}`;
     }
+    this.setHudPortrait('#hud-badge-p1', state.character);
+    this.setHudPortrait('#hud-badge-partner', state.partnerCharacter);
+    const name = this.root.querySelector('#hud-name');
+    if (name) name.textContent = CHARACTER_ASSETS[state.character].name;
+    const partnerName = this.root.querySelector('#hud-partner-name');
+    if (partnerName) partnerName.textContent = CHARACTER_ASSETS[state.partnerCharacter].name;
+    const partnerRole = this.root.querySelector('#hud-partner-role');
+    if (partnerRole) partnerRole.textContent = state.coop ? 'Player 2' : 'AI Partner';
+  }
+
+  private setHudPortrait(selector: string, id: CharacterId): void {
+    const host = this.root.querySelector(selector);
+    if (!host) return;
+    const img = host.querySelector('img');
+    const source = host.querySelector('source');
+    const asset = CHARACTER_ASSETS[id];
+    if (img && img.getAttribute('src') !== asset.portraitPng) {
+      img.src = asset.portraitPng;
+      img.alt = asset.name;
+    }
+    if (source && source.getAttribute('srcset') !== asset.portraitWebp) {
+      source.setAttribute('srcset', asset.portraitWebp);
+    }
   }
 
   setWheel(visible: boolean, active: WeaponId): void {
@@ -495,7 +548,10 @@ export class UI {
     if (act === 'coop') this.handlers.onCoop();
     if (act === 'roam') this.handlers.onFreeRoam();
     if (act === 'settings') this.handlers.onSettings();
-    if (act === 'to-armory') this.show('armory');
+    if (act === 'to-armory') {
+      this.buildArmory();
+      this.show('armory');
+    }
     if (act === 'to-briefing') this.show('briefing');
     if (act === 'armory-back') this.show('character');
     if (act === 'brief-back') this.show('character');
@@ -534,6 +590,17 @@ export class UI {
     const grid = this.root.querySelector('#armory-grid')!;
     const id = this.save.selectedCharacter;
     const load = this.save.loadouts[id];
+    const hero = this.root.querySelector('#armory-hero');
+    if (hero) {
+      hero.innerHTML = `
+        ${characterPicture(id, 'full', 'armory-full')}
+        <div class="armory-copy">
+          ${characterPicture(id, 'portrait', 'armory-portrait')}
+          <h3>${CHARACTER_ASSETS[id].name}</h3>
+          <p class="muted">${id === 'guardOne' ? 'Official Guard One render. Optional balaclava remains available in the loadout.' : 'Official Guard Two render. Heavy tactical kit with the signature gold AK-47.'}</p>
+        </div>
+      `;
+    }
     grid.innerHTML = `
       <label>Primary</label>
       <select id="arm-primary">${WEAPON_ORDER.map((w) => `<option value="${w}" ${load.primary === w ? 'selected' : ''}>${WEAPONS[w].name}</option>`).join('')}</select>

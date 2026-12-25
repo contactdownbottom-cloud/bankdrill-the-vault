@@ -291,6 +291,126 @@ export function createSkin(size = 256, tone: [number, number, number] = [168, 11
   return pack(albedo, height, rough, metal, size, 1);
 }
 
+export function createLatex(size = 256): PBRMaps {
+  const height = new Float32Array(size * size);
+  const rough = new Float32Array(size * size);
+  const metal = new Float32Array(size * size);
+  const albedo = rgbCanvas(size, (x, y) => {
+    const n = fbm(x / 18, y / 18, 4);
+    const sheen = fbm(x / 7, y / 22, 3);
+    const i = y * size + x;
+    height[i] = n * 0.18 + sheen * 0.08;
+    rough[i] = 0.08 + n * 0.06;
+    metal[i] = 0.22 + sheen * 0.12;
+    const v = 8 + n * 10 + sheen * 8;
+    return [v, v, v + 3];
+  });
+  return pack(albedo, height, rough, metal, size, 2);
+}
+
+export function createKnit(size = 256): PBRMaps {
+  const height = new Float32Array(size * size);
+  const rough = new Float32Array(size * size);
+  const metal = new Float32Array(size * size);
+  const albedo = rgbCanvas(size, (x, y) => {
+    const rib = Math.abs(Math.sin(x * 0.85)) * 10;
+    const n = fbm(x / 6, y / 6, 3);
+    const i = y * size + x;
+    height[i] = rib / 18 + n * 0.2;
+    rough[i] = 0.72 + n * 0.1;
+    metal[i] = 0.04;
+    const v = 10 + rib + n * 8;
+    return [v, v, v + 2];
+  });
+  return pack(albedo, height, rough, metal, size, 3);
+}
+
+export function createHair(size = 256): PBRMaps {
+  const height = new Float32Array(size * size);
+  const rough = new Float32Array(size * size);
+  const metal = new Float32Array(size * size);
+  const albedo = rgbCanvas(size, (x, y) => {
+    const strand = fbm(x / 3.2, y / 28, 4);
+    const n = fbm(x / 10, y / 10, 3);
+    const i = y * size + x;
+    height[i] = strand;
+    rough[i] = 0.38 + n * 0.16;
+    metal[i] = 0.12;
+    const v = 8 + strand * 18 + n * 6;
+    return [v, v * 0.92, v * 0.88];
+  });
+  return pack(albedo, height, rough, metal, size, 2);
+}
+
+export function createTattoo(size = 256): PBRMaps {
+  const height = new Float32Array(size * size);
+  const rough = new Float32Array(size * size);
+  const metal = new Float32Array(size * size);
+  const { canvas, ctx } = makeCanvas(size);
+  ctx.fillStyle = '#b07a58';
+  ctx.fillRect(0, 0, size, size);
+  ctx.strokeStyle = '#1a120e';
+  ctx.fillStyle = '#241812';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 18; i++) {
+    const x = 18 + (i % 6) * 40;
+    const y = 16 + Math.floor(i / 6) * 78;
+    ctx.beginPath();
+    ctx.arc(x + 12, y + 18, 14 + (i % 3) * 3, 0.2, Math.PI * 1.6);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, y + 36);
+    ctx.quadraticCurveTo(x + 22, y + 8, x + 34, y + 40);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 0.55;
+  for (let i = 0; i < 40; i++) {
+    ctx.fillRect(hash(i, 2.2) * size, hash(i, 8.1) * size, 3, 10);
+  }
+  ctx.globalAlpha = 1;
+  const img = ctx.getImageData(0, 0, size, size);
+  for (let i = 0; i < size * size; i++) {
+    const dark = img.data[i * 4] < 80;
+    height[i] = dark ? 0.35 : 0.55;
+    rough[i] = dark ? 0.62 : 0.48;
+    metal[i] = 0.03;
+  }
+  return pack(canvas, height, rough, metal, size, 1);
+}
+
+export function createTacticalCloth(size = 256): PBRMaps {
+  const height = new Float32Array(size * size);
+  const rough = new Float32Array(size * size);
+  const metal = new Float32Array(size * size);
+  const albedo = rgbCanvas(size, (x, y) => {
+    const weave = ((x % 3 < 1 ? 1 : 0) ^ (y % 3 < 1 ? 1 : 0)) * 6;
+    const n = fbm(x / 10, y / 10, 4);
+    const i = y * size + x;
+    height[i] = weave / 16 + n * 0.25;
+    rough[i] = 0.68 + n * 0.12;
+    metal[i] = 0.06;
+    const v = 22 + weave + n * 10;
+    return [v, v + 1, v + 4];
+  });
+  return pack(albedo, height, rough, metal, size, 3);
+}
+
+export function createCombatLeather(size = 256): PBRMaps {
+  const height = new Float32Array(size * size);
+  const rough = new Float32Array(size * size);
+  const metal = new Float32Array(size * size);
+  const albedo = rgbCanvas(size, (x, y) => {
+    const n = fbm(x / 11, y / 11, 5);
+    const scuff = fbm(x / 4, y / 18, 3);
+    const i = y * size + x;
+    height[i] = n * 0.7 + scuff * 0.3;
+    rough[i] = 0.58 + n * 0.16;
+    metal[i] = 0.08;
+    return [78 + n * 28 + scuff * 10, 52 + n * 16, 30 + n * 10];
+  });
+  return pack(albedo, height, rough, metal, size, 2);
+}
+
 export function createCash(size = 256): PBRMaps {
   const height = new Float32Array(size * size);
   const rough = new Float32Array(size * size);
@@ -474,6 +594,13 @@ export class TextureLibrary {
   leather: PBRMaps;
   skinLight: PBRMaps;
   skinDeep: PBRMaps;
+  skinTan: PBRMaps;
+  latex: PBRMaps;
+  knit: PBRMaps;
+  hair: PBRMaps;
+  tattoo: PBRMaps;
+  tactical: PBRMaps;
+  combatLeather: PBRMaps;
   cash: PBRMaps;
   windows: PBRMaps;
   wood: PBRMaps;
@@ -496,6 +623,13 @@ export class TextureLibrary {
     this.leather = createLeather();
     this.skinLight = createSkin(256, [196, 150, 122]);
     this.skinDeep = createSkin(256, [92, 62, 48]);
+    this.skinTan = createSkin(256, [186, 132, 96]);
+    this.latex = createLatex();
+    this.knit = createKnit();
+    this.hair = createHair();
+    this.tattoo = createTattoo();
+    this.tactical = createTacticalCloth();
+    this.combatLeather = createCombatLeather();
     this.cash = createCash();
     this.windows = createWindowAtlas();
     this.wood = createWood();

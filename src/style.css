@@ -41,11 +41,113 @@ html, body, #game-root, #game-canvas {
 
 .panel {
   width: min(980px, 92vw);
+  max-height: 92vh;
+  overflow: auto;
   background: var(--panel);
   border: 1px solid var(--line);
   box-shadow: 0 20px 80px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(255,255,255,0.03);
   padding: 28px 32px;
   backdrop-filter: blur(16px);
+}
+#screen-title .panel,
+#screen-character .panel,
+#screen-armory .panel,
+#screen-m1-select .panel {
+  width: min(1120px, 94vw);
+}
+.title-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 420px) 1fr;
+  gap: 24px;
+  align-items: center;
+}
+.title-heroes {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 0;
+  min-height: 280px;
+}
+.title-hero,
+.card-hero,
+.armory-full,
+.armory-portrait,
+.hud-portrait {
+  display: block;
+}
+.title-hero img,
+.card-hero img,
+.card-art img,
+.armory-full img,
+.armory-portrait img,
+.hud-portrait img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 22px rgba(0,0,0,0.55));
+}
+.title-hero img { height: min(46vh, 340px); }
+@media (max-width: 860px) {
+  .title-layout { grid-template-columns: 1fr; }
+  .title-hero img { height: 150px; }
+  .title-heroes { min-height: 150px; }
+}
+.card-art {
+  height: 280px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-bottom: 10px;
+  background:
+    radial-gradient(ellipse at 50% 80%, rgba(212,175,55,0.12), transparent 62%),
+    rgba(0,0,0,0.28);
+  border: 1px solid rgba(212,175,55,0.16);
+}
+.card-art img,
+.card-hero img { height: 270px; }
+.armory-hero {
+  display: flex;
+  gap: 18px;
+  align-items: stretch;
+  margin: 8px 0 18px;
+}
+#screen-armory .menu-btn,
+#screen-m1-select .menu-btn[data-act="m1-confirm"] {
+  margin-top: 16px;
+}
+.armory-full img { height: 280px; }
+.armory-copy { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.armory-portrait img {
+  width: 92px;
+  height: 92px;
+  object-fit: cover;
+  object-position: top center;
+  border: 1px solid var(--line);
+  background: rgba(0,0,0,0.4);
+}
+.hud-badges {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.hud-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hud-badge.partner .stat-value { font-size: 16px; }
+.hud-portrait img {
+  width: 58px;
+  height: 58px;
+  object-fit: cover;
+  object-position: top center;
+  border: 1px solid var(--gold);
+  background: rgba(0,0,0,0.55);
+  filter: none;
 }
 .brand {
   letter-spacing: 0.28em;

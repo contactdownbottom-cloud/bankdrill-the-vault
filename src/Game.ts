@@ -1272,6 +1272,8 @@ export class Game {
       score: this.score,
       glyphs: this.input.glyphs(0),
       coop: this.mode === 'coop',
+      character: p.character,
+      partnerCharacter: (this.players[1] ?? this.partner)?.character ?? (p.character === 'guardOne' ? 'guardTwo' : 'guardOne'),
       p2: this.players[1]
         ? {
             health: this.players[1].health,
@@ -1283,8 +1285,6 @@ export class Game {
           }
         : undefined,
     });
-    const name = this.ui.root.querySelector('#hud-name');
-    if (name) name.textContent = p.character === 'guardOne' ? 'Guard One' : 'Guard Two';
     this.ui.updateMission01Hud(this.mission01.inGameplay ? this.mission01Manager.hud() : null);
     const objectives = this.mission01.inGameplay
       ? [
