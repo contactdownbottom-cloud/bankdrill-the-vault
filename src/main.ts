@@ -46,3 +46,13 @@ const game = new Game(canvas, ui);
     rank: game.save.missionRanks.m1 ?? null,
   }),
 };
+(window as unknown as { bankdrillUI: unknown }).bankdrillUI = {
+  screen: () => game.screen,
+  save: () => ({
+    unlocked: game.save.campaignUnlocked,
+    completed: game.save.campaignCompleted,
+    currency: game.save.currency,
+    character: game.save.selectedCharacter,
+    ranks: game.save.missionRanks,
+  }),
+};

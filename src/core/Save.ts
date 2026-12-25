@@ -73,6 +73,8 @@ export function defaultSave(): SaveData {
     weather: 'rain',
     timeOfDay: 0.84,
     lastMode: 'campaign',
+    lastMissionId: 1,
+    playTime: 0,
   };
 }
 
@@ -106,6 +108,8 @@ export function loadSave(): SaveData {
       campaignCompleted: parsed.campaignCompleted ?? [],
       achievements: parsed.achievements ?? [],
       unlockedCosmetics: parsed.unlockedCosmetics ?? ['default'],
+      lastMissionId: parsed.lastMissionId ?? 1,
+      playTime: parsed.playTime ?? 0,
     };
   } catch {
     return defaultSave();
