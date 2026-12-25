@@ -49,10 +49,18 @@ export class MaterialLibrary {
   glass: THREE.MeshPhysicalMaterial;
   windows: THREE.MeshPhysicalMaterial;
   blackGlass: THREE.MeshPhysicalMaterial;
+  visorGlass: THREE.MeshPhysicalMaterial;
   leather: THREE.MeshPhysicalMaterial;
   fabric: THREE.MeshPhysicalMaterial;
   skinLight: THREE.MeshPhysicalMaterial;
   skinDeep: THREE.MeshPhysicalMaterial;
+  skinTan: THREE.MeshPhysicalMaterial;
+  latex: THREE.MeshPhysicalMaterial;
+  knit: THREE.MeshPhysicalMaterial;
+  hair: THREE.MeshPhysicalMaterial;
+  tattoo: THREE.MeshPhysicalMaterial;
+  tactical: THREE.MeshPhysicalMaterial;
+  combatLeather: THREE.MeshPhysicalMaterial;
   cash: THREE.MeshPhysicalMaterial;
   wood: THREE.MeshPhysicalMaterial;
   water: THREE.MeshPhysicalMaterial;
@@ -98,10 +106,27 @@ export class MaterialLibrary {
       envMapIntensity: 1.8,
       clearcoat: 1,
     });
+    this.visorGlass = new THREE.MeshPhysicalMaterial({
+      color: 0x243044,
+      metalness: 0.9,
+      roughness: 0.05,
+      envMapIntensity: 2.4,
+      clearcoat: 1,
+      clearcoatRoughness: 0.03,
+      emissive: 0x1a2838,
+      emissiveIntensity: 0.22,
+    });
     this.leather = pbrMaterial(tex.leather, { roughness: 0.4, metalness: 0.2, clearcoat: 0.85, envMapIntensity: 1.2 });
     this.fabric = pbrMaterial(tex.fabric, { roughness: 0.7, metalness: 0.08 });
     this.skinLight = pbrMaterial(tex.skinLight, { roughness: 0.55, metalness: 0.02 });
     this.skinDeep = pbrMaterial(tex.skinDeep, { roughness: 0.55, metalness: 0.02 });
+    this.skinTan = pbrMaterial(tex.skinTan, { roughness: 0.42, metalness: 0.04, clearcoat: 0.28, envMapIntensity: 1.15 });
+    this.latex = pbrMaterial(tex.latex, { roughness: 0.16, metalness: 0.28, clearcoat: 1, envMapIntensity: 1.7 });
+    this.knit = pbrMaterial(tex.knit, { roughness: 0.78, metalness: 0.04 });
+    this.hair = pbrMaterial(tex.hair, { roughness: 0.42, metalness: 0.14, clearcoat: 0.35, envMapIntensity: 1.2 });
+    this.tattoo = pbrMaterial(tex.tattoo, { roughness: 0.5, metalness: 0.03, clearcoat: 0.18 });
+    this.tactical = pbrMaterial(tex.tactical, { color: 0x2c2e34, roughness: 0.72, metalness: 0.08, envMapIntensity: 1.05 });
+    this.combatLeather = pbrMaterial(tex.combatLeather, { roughness: 0.62, metalness: 0.08, clearcoat: 0.12 });
     this.cash = pbrMaterial(tex.cash, { roughness: 0.7, metalness: 0.02 });
     this.wood = pbrMaterial(tex.wood, { roughness: 0.6, metalness: 0.05 });
     this.water = pbrMaterial(tex.water, { roughness: 0.12, metalness: 0.7, envMapIntensity: 1.8, transparent: true, opacity: 0.88 });
