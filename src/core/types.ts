@@ -32,6 +32,7 @@ export type GameScreen =
   | 'playing'
   | 'paused'
   | 'settings'
+  | 'cameraSettings'
   | 'cinematic'
   | 'missionSelect'
   | 'missionComplete'
@@ -111,8 +112,10 @@ export interface ControlSettings {
   lookSensitivity: number;
   aimSensitivity: number;
   invertY: boolean;
+  invertX: boolean;
   deadzone: number;
   vibration: boolean;
+  vibrationIntensity: number;
   keyboard: Record<string, string>;
   gamepad: Record<string, number>;
 }
@@ -259,7 +262,7 @@ export const DEFAULT_KEYBOARD: Record<string, string> = {
   crouch: 'KeyC',
   interact: 'KeyE',
   reload: 'KeyR',
-  melee: 'KeyV',
+  melee: 'KeyB',
   pause: 'Escape',
   vehicle: 'KeyF',
   wheel: 'KeyQ',
@@ -270,6 +273,9 @@ export const DEFAULT_KEYBOARD: Record<string, string> = {
   weapon4: 'Digit4',
   weapon5: 'Digit5',
   shoulder: 'KeyZ',
+  shoulderAlt: 'AltLeft',
+  cameraMode: 'KeyV',
+  cinematicDrive: 'KeyT',
   ability: 'KeyX',
   mask: 'KeyG',
 };
@@ -280,13 +286,14 @@ export const DEFAULT_GAMEPAD: Record<string, number> = {
   interact: 2,
   switchWeapon: 3,
   wheel: 4,
-  melee: 11,
+  melee: 13,
   sprint: 10,
   pause: 9,
   aim: 6,
   fire: 7,
   ability: 5,
-  shoulder: 8,
+  shoulder: 14,
+  cameraMode: 11,
 };
 
 export const MISSIONS: MissionDef[] = [
