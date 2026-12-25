@@ -117,6 +117,7 @@ export interface GraphicsSettings {
   pixelRatio: number;
   shadowMapSize: number;
   particleScale: number;
+  showPerf: boolean;
 }
 
 export interface ControlSettings {
@@ -330,8 +331,8 @@ export const MISSIONS: MissionDef[] = [
     timeLimit: 300,
     waves: 1,
     enemyBudget: 4,
-    weather: 'rain',
-    timeOfDay: 0.84,
+    weather: 'clear',
+    timeOfDay: 0.5,
     vehiclePatrol: false,
     rescueCivilians: 4,
     recoverGold: 8,

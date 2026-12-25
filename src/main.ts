@@ -56,6 +56,13 @@ const game = new Game(canvas, ui);
     ranks: game.save.missionRanks,
   }),
 };
+(window as unknown as { bankdrillDebug: unknown }).bankdrillDebug = {
+  startFreeRoam: () => game.debugStartFreeRoam(),
+  teleport: (x: number, y: number, z: number) => game.debugTeleport(x, y, z),
+  enterVehicle: () => game.debugEnterVehicle(),
+  drive: (throttle: number, steer: number, dt: number) => game.debugDrive(throttle, steer, dt),
+  pose: () => game.debugPose(),
+};
 (window as unknown as { bankdrillRuntime: unknown }).bankdrillRuntime = {
   physics: () => ({
     backend: game.physics.backend,

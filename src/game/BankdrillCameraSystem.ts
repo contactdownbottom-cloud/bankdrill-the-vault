@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { AABB } from '../core/types';
 import { inVault, raycastColliders } from '../world/World';
-import { inGarage } from '../world/layout';
+import { inGarage, inStorefront } from '../world/layout';
 
 export const CAMERA_SETTINGS_KEY = 'bankdrill_camera_settings_v1';
 export const CM_PER_METER = 100;
@@ -51,6 +51,7 @@ export interface BankdrillCameraState {
   trauma: number;
   landSpring: number;
   collisionDistance: number;
+  snap: boolean;
 }
 
 export interface CameraGameplayContext {
@@ -153,6 +154,7 @@ export function cmToMeters(cm: number): number {
 export function isInteriorSpace(x: number, y: number, z: number): boolean {
   if (inVault(x, z, y)) return true;
   if (inGarage(x, z)) return true;
+  if (inStorefront(x, z) && y < 4) return true;
   if (x > -16.2 && x < 16.2 && z > -53.8 && z < -25.4 && y > -1.2 && y < 5.6) return true;
   if (x > -16.2 && x < 16.2 && z > -53.8 && z < -26 && y >= 5.4 && y < 21.5) return true;
   if (x > -8.4 && x < 8.4 && z > -48.4 && z < -47.2 && y < -3) return true;
@@ -210,6 +212,7 @@ export class BankdrillCameraSystem {
       trauma: 0,
       landSpring: 0,
       collisionDistance: 3.5,
+      snap: true,
     };
     this.current.set(0, 2, 6);
     this.look.set(0, 1.4, 0);
@@ -244,6 +247,7 @@ export class BankdrillCameraSystem {
     this.state.activeMode = 'standard';
     this.blendActive = false;
     this.vehicleYawLag = yaw;
+    this.state.snap = true;
   }
 
   swapShoulder(): void {
@@ -361,12 +365,18 @@ export class BankdrillCameraSystem {
 
     const smooth = this.settings.smoothing * (mode === 'aim' ? 1.25 : 1) * (ctx.inVehicle ? 0.82 : 1);
     const accel = ctx.sprinting ? smooth * 1.15 : smooth;
-    this.current.x = damp(this.current.x, this.desired.x, accel, safeDt);
-    this.current.y = damp(this.current.y, this.desired.y, accel * 0.92, safeDt);
-    this.current.z = damp(this.current.z, this.desired.z, accel, safeDt);
-    this.look.x = damp(this.look.x, this.lookTarget.x, smooth * 1.35, safeDt);
-    this.look.y = damp(this.look.y, this.lookTarget.y, smooth * 1.35, safeDt);
-    this.look.z = damp(this.look.z, this.lookTarget.z, smooth * 1.35, safeDt);
+    if (this.state.snap) {
+      this.current.copy(this.desired);
+      this.look.copy(this.lookTarget);
+      this.state.snap = false;
+    } else {
+      this.current.x = damp(this.current.x, this.desired.x, accel, safeDt);
+      this.current.y = damp(this.current.y, this.desired.y, accel * 0.92, safeDt);
+      this.current.z = damp(this.current.z, this.desired.z, accel, safeDt);
+      this.look.x = damp(this.look.x, this.lookTarget.x, smooth * 1.35, safeDt);
+      this.look.y = damp(this.look.y, this.lookTarget.y, smooth * 1.35, safeDt);
+      this.look.z = damp(this.look.z, this.lookTarget.z, smooth * 1.35, safeDt);
+    }
 
     this.state.trauma = Math.max(0, this.state.trauma - safeDt * 1.35);
     const shake = this.state.trauma * this.state.trauma * 0.22 * this.settings.shakeIntensity;

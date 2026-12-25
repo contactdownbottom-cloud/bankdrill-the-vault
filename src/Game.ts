@@ -37,7 +37,16 @@ import { AssetLoader } from './assets/AssetLoader';
 import { dressMintWorld, type MintDressingResult } from './world/MintWorld';
 import { createGameRenderer, probeWebGPU, type RendererBackendInfo } from './gfx/RendererBackend';
 import { PhysicsWorld } from './physics/PhysicsWorld';
-import { clampToMap, inRiverChannel, nearBoundary, PATROL_POINT, RIVER_HALF, RIVER_X } from './world/layout';
+import { clampToMap, inGarage, inRiverChannel, inStorefront, nearBoundary, PATROL_POINT, RIVER_HALF, RIVER_X } from './world/layout';
+import { WorldStreamingManager } from './world/WorldStreamingManager';
+import { inVault } from './world/World';
+import {
+  applySceneExposure,
+  buildImageBasedLighting,
+  createLightingRig,
+  updateCharacterLights,
+  type LightingRig,
+} from './gfx/LightingRig';
 import { Minimap } from './ui/Minimap';
 import { Mission01GameMode, type Mission01Host } from './missions/mission01/Mission01GameMode';
 import { Mission01Manager } from './missions/mission01/Mission01Manager';
@@ -160,7 +169,8 @@ export class Game {
   pmrem: THREE.PMREMGenerator;
   lastTime = 0;
   lastFrame = performance.now();
-  playerLight!: THREE.PointLight;
+  lighting!: LightingRig;
+  streaming = new WorldStreamingManager();
   cineLight!: THREE.PointLight;
   settingsFromPause = false;
   armoryPreviewOpen = false;
@@ -184,7 +194,7 @@ export class Game {
     this.rendererInfo = created.info;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.38;
+    this.renderer.toneMappingExposure = 1.34;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
@@ -207,8 +217,7 @@ export class Game {
     this.effects = new EffectsPool(this.scene);
     this.vehicle = new ArmoredVehicle(this.mats, this.world.vehicleSpawn);
     this.scene.add(this.vehicle.group);
-    this.playerLight = new THREE.PointLight(0xf4f1ea, 5.2, 14, 2);
-    this.scene.add(this.playerLight);
+    this.lighting = createLightingRig(this.scene);
     this.cineLight = new THREE.PointLight(0xdde6f4, 10, 16, 2);
     this.cineLight.position.set(0, 3.2, -16);
     this.scene.add(this.cineLight);
@@ -281,6 +290,7 @@ export class Game {
       new PostFX(this.renderer, this.scene, this.cameras[1].camera, window.innerWidth, window.innerHeight),
     ];
     this.applyGraphics();
+    this.registerStreaming();
     this.ui.show('title');
     window.addEventListener('resize', this.onResize);
     canvas.addEventListener('click', () => {
@@ -300,16 +310,28 @@ export class Game {
     } catch {
       this.mintDressing = { loaded: [], failed: ['dressMintWorld'], suvApplied: false, vaultDoorApplied: false };
     }
+    this.streaming.registerNamed(this.world.group, 'mint-world', 0, 0, 150);
   }
 
   private buildEnvironment(): void {
-    const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color(0x1a2230);
-    const hemi = new THREE.HemisphereLight(0xbcd4ee, 0x2a2014, 1);
-    envScene.add(hemi);
-    const rt = this.pmrem.fromScene(envScene, 0.04);
-    this.envMap = rt.texture;
+    this.envMap = buildImageBasedLighting(this.renderer, this.pmrem);
     this.scene.environment = this.envMap;
+    this.scene.environmentIntensity = 1.12;
+  }
+
+  private registerStreaming(): void {
+    const root = this.world.group;
+    this.streaming.registerNamed(root, 'chunk-terrain', 0, 0, 160);
+    this.streaming.registerNamed(root, 'chunk-river', 58, 0, 90);
+    this.streaming.registerNamed(root, 'proc-city-buildings', 0, 0, 150);
+    this.streaming.registerNamed(root, 'proc-street-furniture', 0, 0, 150);
+    this.streaming.registerNamed(root, 'chunk-garage', -70, 26, 28, true);
+    this.streaming.registerNamed(root, 'chunk-boundary', 0, 0, 170);
+    this.streaming.registerNamed(root, 'chunk-skyline', 0, 0, 220);
+    this.streaming.registerNamed(root, 'chunk-underground', 10, -90, 50, true);
+    this.streaming.registerNamed(root, 'chunk-interiors', -12, 16, 50, true);
+    this.streaming.registerNamed(root, 'chunk-landmarks', 0, 0, 120);
+    this.streaming.registerNamed(this.scene, 'chunk-ambient', 0, 0, 150);
   }
 
   private beginSelect(mode: GameMode, reset: boolean): void {
@@ -516,6 +538,14 @@ export class Game {
     this.cameras[1].resetForSpawn(0);
     this.cameras[0].applySettings(this.cameraSettings);
     this.cameras[1].applySettings({ ...this.cameraSettings });
+    const lead = this.players[0];
+    if (lead) {
+      this.updateActorCamera(lead, this.cameras[0], {
+        moveX: 0, moveY: 0, lookX: 0, lookY: 0, sprint: false, jump: false, crouch: false, interact: false,
+        reload: false, aim: false, fire: false, wheel: false, switchWeapon: false, melee: false, pause: false,
+        vehicle: false, shoulder: false, cameraMode: false, cinematicDrive: false, inventory: false, ability: false, weaponSlot: 0, scroll: 0,
+      }, 0.016, false);
+    }
   }
 
   private makeActor(index: number, character: FreeRoamCharacterId, spawn: { x: number; y: number; z: number }): Actor {
@@ -844,7 +874,9 @@ export class Game {
     const focus = this.players[0]?.pos ?? new THREE.Vector3(0, 0, 0);
     this.weather.update(dt, focus, this.save.graphics.rain, () => this.audio.thunder());
     this.world.update(dt, now / 1000, this.weather.timeName() === 'Night');
-    this.ambient.update(dt);
+    this.ambient.update(dt, this.players[0]?.pos, this.vehicle.occupied ? this.vehicle.position : undefined);
+    const streamFocus = this.players[0]?.inVehicle ? this.vehicle.position : (this.players[0]?.pos ?? focus);
+    this.streaming.update(streamFocus, this.renderer);
     this.effects.update(dt);
     this.audio.update(dt);
     this.audio.setCombat(this.enemies.some((e) => e.alive) ? 0.8 : 0.1);
@@ -854,14 +886,20 @@ export class Game {
     this.physics.step();
     this.vehicle.setHeadlights(this.weather.timeOfDay > 0.75 || this.weather.timeOfDay < 0.25);
 
-    if (this.players[0]) {
-      const cam = this.cameras[0];
-      this.playerLight.position.set(
-        this.players[0].pos.x + Math.sin(cam.yaw) * 0.55,
-        this.players[0].pos.y + 2.45,
-        this.players[0].pos.z + Math.cos(cam.yaw) * 0.55,
-      );
-    }
+    const lead = this.players[0];
+    const partnerActor = this.players[1] ?? this.partner;
+    const indoors = Boolean(
+      lead && (inVault(lead.pos.x, lead.pos.z, lead.pos.y) || inGarage(lead.pos.x, lead.pos.z) || inStorefront(lead.pos.x, lead.pos.z) || (lead.pos.x > -16 && lead.pos.x < 16 && lead.pos.z > -54 && lead.pos.z < -25)),
+    );
+    updateCharacterLights(
+      this.lighting,
+      lead && !lead.inVehicle ? lead.pos : lead?.inVehicle ? this.vehicle.position : null,
+      partnerActor && !partnerActor.inVehicle ? partnerActor.pos : null,
+      this.cameras[0]?.yaw ?? 0,
+      this.weather.isNight(),
+      indoors,
+    );
+    applySceneExposure(this.renderer, this.scene, this.weather.isNight(), indoors);
     this.cineLight.intensity = this.mission01.inCinematic ? 10 : 0;
     this.updateArmoryPreview(dt);
     if (this.screen === 'playing') this.save.playTime += dt;
@@ -1654,6 +1692,9 @@ export class Game {
       cameraLabel: this.cameras[0]?.hudLabel() ?? 'Standard Third-Person · Right Shoulder',
       cameraLabelP2: this.cameras[1]?.hudLabel() ?? '',
       backend: `${this.physics.backend === 'rapier' ? 'Rapier' : 'AABB'} · ${this.rendererInfo.backend === 'webgl2' ? 'WebGL 2' : 'WebGL'}`,
+      perf: this.save.graphics.showPerf
+        ? `${this.streaming.stats.activeChunks}/${this.streaming.stats.totalChunks} chunks · ${this.streaming.stats.drawCalls} draws`
+        : '',
       coop: this.mode === 'coop',
       character: p.character,
       partnerCharacter: this.freeRoam ? null : ((this.players[1] ?? this.partner)?.character ?? (p.character === 'guardOne' ? 'guardTwo' : 'guardOne')),
@@ -1861,6 +1902,67 @@ export class Game {
     } else {
       this.renderer.render(this.scene, camera);
     }
+  }
+
+  debugStartFreeRoam(): void {
+    this.startFreeRoam();
+  }
+
+  debugTeleport(x: number, y: number, z: number): void {
+    const actor = this.players[0];
+    if (!actor) return;
+    actor.inVehicle = false;
+    this.vehicle.occupied = false;
+    actor.pos.set(x, y, z);
+    actor.rig.root.visible = true;
+    this.physics.place('player-0', actor.pos, 0.38, 1.75);
+    this.cameras[0].resetForSpawn(0);
+    this.updateActorCamera(actor, this.cameras[0], {
+      moveX: 0, moveY: 0, lookX: 0, lookY: 0, sprint: false, jump: false, crouch: false, interact: false,
+      reload: false, aim: false, fire: false, wheel: false, switchWeapon: false, melee: false, pause: false,
+      vehicle: false, shoulder: false, cameraMode: false, cinematicDrive: false, inventory: false, ability: false, weaponSlot: 0, scroll: 0,
+    }, 0.016, false);
+  }
+
+  debugEnterVehicle(): void {
+    const actor = this.players[0];
+    if (!actor) return;
+    actor.pos.copy(this.vehicle.position);
+    this.toggleVehicle(actor);
+    this.cameras[0].resetForSpawn(this.vehicle.yaw);
+    this.updateActorCamera(actor, this.cameras[0], {
+      moveX: 0, moveY: 0, lookX: 0, lookY: 0, sprint: false, jump: false, crouch: false, interact: false,
+      reload: false, aim: false, fire: false, wheel: false, switchWeapon: false, melee: false, pause: false,
+      vehicle: false, shoulder: false, cameraMode: false, cinematicDrive: false, inventory: false, ability: false, weaponSlot: 0, scroll: 0,
+    }, 0.016, false);
+  }
+
+  debugDrive(throttle: number, steer: number, dt: number): void {
+    if (!this.vehicle.occupied) this.debugEnterVehicle();
+    this.vehicle.update(dt, throttle, steer, false, this.world.colliders, this.physics);
+    const actor = this.players[0];
+    if (!actor) return;
+    actor.pos.copy(this.vehicle.position);
+    actor.inVehicle = true;
+    this.cameras[0].resetForSpawn(this.vehicle.yaw);
+    this.updateActorCamera(actor, this.cameras[0], {
+      moveX: 0, moveY: 0, lookX: 0, lookY: 0, sprint: false, jump: false, crouch: false, interact: false,
+      reload: false, aim: false, fire: false, wheel: false, switchWeapon: false, melee: false, pause: false,
+      vehicle: false, shoulder: false, cameraMode: false, cinematicDrive: false, inventory: false, ability: false, weaponSlot: 0, scroll: 0,
+    }, 0.016, false);
+  }
+
+  debugPose(): Record<string, unknown> {
+    const actor = this.players[0];
+    return {
+      screen: this.screen,
+      time: this.weather.timeName(),
+      weather: this.weather.kind,
+      exposure: this.renderer.toneMappingExposure,
+      env: this.scene.environmentIntensity,
+      player: actor ? { x: actor.pos.x, y: actor.pos.y, z: actor.pos.z, inVehicle: actor.inVehicle } : null,
+      vehicle: { x: this.vehicle.position.x, z: this.vehicle.position.z, occupied: this.vehicle.occupied },
+    };
   }
 
   private onResize = (): void => {

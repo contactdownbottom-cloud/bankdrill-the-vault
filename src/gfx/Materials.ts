@@ -75,7 +75,7 @@ export class MaterialLibrary {
   rubber: THREE.MeshStandardMaterial;
 
   constructor(tex: TextureLibrary) {
-    this.asphalt = pbrMaterial(tex.asphalt, { roughness: 1, metalness: 1, envMapIntensity: 1.6, clearcoat: 0.55 });
+    this.asphalt = pbrMaterial(tex.asphalt, { roughness: 0.86, metalness: 0.08, envMapIntensity: 1.15, clearcoat: 0.22 });
     this.weatheredAsphalt = pbrMaterial(tex.weatheredAsphalt, { roughness: 1, metalness: 0.18, envMapIntensity: 1.35, clearcoat: 0.28 });
     this.sidewalk = pbrMaterial(tex.concrete, { color: 0xb7b3aa, roughness: 0.9, metalness: 0.05 });
     this.plaza = pbrMaterial(tex.plaza, { roughness: 0.72, metalness: 0.08, envMapIntensity: 1.2 });
@@ -133,7 +133,7 @@ export class MaterialLibrary {
     this.knit = pbrMaterial(tex.knit, { roughness: 0.78, metalness: 0.04 });
     this.hair = pbrMaterial(tex.hair, { roughness: 0.42, metalness: 0.14, clearcoat: 0.35, envMapIntensity: 1.2 });
     this.tattoo = pbrMaterial(tex.tattoo, { roughness: 0.5, metalness: 0.03, clearcoat: 0.18 });
-    this.tactical = pbrMaterial(tex.tactical, { color: 0x2c2e34, roughness: 0.72, metalness: 0.08, envMapIntensity: 1.05 });
+    this.tactical = pbrMaterial(tex.tactical, { color: 0x3d4656, roughness: 0.68, metalness: 0.08, envMapIntensity: 1.2 });
     this.combatLeather = pbrMaterial(tex.combatLeather, { roughness: 0.62, metalness: 0.08, clearcoat: 0.12 });
     this.cash = pbrMaterial(tex.cash, { roughness: 0.7, metalness: 0.02 });
     this.wood = pbrMaterial(tex.wood, { roughness: 0.6, metalness: 0.05 });
@@ -141,7 +141,7 @@ export class MaterialLibrary {
     this.lamp = new THREE.MeshPhysicalMaterial({
       color: 0xffe2a8,
       emissive: 0xffc978,
-      emissiveIntensity: 3.2,
+      emissiveIntensity: 1.8,
       roughness: 0.3,
       metalness: 0.1,
     });
@@ -152,7 +152,7 @@ export class MaterialLibrary {
       roughness: 0.35,
       metalness: 0.4,
     });
-    this.hqBlack = pbrMaterial(tex.steel, { color: 0x141418, roughness: 0.28, metalness: 0.85, envMapIntensity: 1.4, clearcoat: 0.4 });
+    this.hqBlack = pbrMaterial(tex.steel, { color: 0x2a2c33, roughness: 0.48, metalness: 0.32, envMapIntensity: 1.25, clearcoat: 0.22 });
     this.foliage = new THREE.MeshStandardMaterial({ color: 0x2f4a2c, roughness: 0.85, metalness: 0.02 });
     this.rubber = new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.9, metalness: 0.05 });
     tex.onReady(() => this.refreshMaps(tex));

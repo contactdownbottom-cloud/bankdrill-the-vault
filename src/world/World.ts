@@ -3,7 +3,10 @@ import type { AABB, CoverPoint, Interactable } from '../core/types';
 import type { MaterialLibrary } from '../gfx/Materials';
 import type { TextureLibrary } from '../gfx/Textures';
 import { buildDowntown, updateDowntown } from './Downtown';
-import { downtownGroundHeight, PATROL_POINT } from './layout';
+import { dressInteriorLighting, buildAccessibleInteriors } from './Interiors';
+import { buildLandmarks } from './Landmarks';
+import { downtownGroundHeight, inHqStairwell, inServicePassage, PATROL_POINT } from './layout';
+import { buildUndergroundNetwork } from './Underground';
 
 export interface WorldData {
   group: THREE.Group;
@@ -49,18 +52,28 @@ function addMesh(
 }
 
 export function groundHeight(x: number, z: number, y: number): number {
+  if (inHqStairwell(x, z) && y > -11 && y < 1.6) {
+    const t = Math.max(0, Math.min(1, (-50.2 - z) / 7.2));
+    return -10 * t;
+  }
   if (y < -3 && x > -20 && x < 20 && z < -22 && z > -96) return -10;
+  if (inServicePassage(x, z, y) || (y < -2.4 && inServicePassage(x, z, -10))) {
+    const downtown = downtownGroundHeight(x, z, y);
+    if (downtown !== null) return downtown;
+    return -10;
+  }
   if (y > 38 && x > -18 && x < 18 && z > -54 && z < -26) return 42;
   if (y > 16 && y < 22 && x > -16 && x < 16 && z > -52 && z < -30) return 18;
   if (y > 10 && y < 16 && x > -16 && x < 16 && z > -52 && z < -30) return 12;
   if (y > 4.5 && y < 10 && x > -16 && x < 16 && z > -52 && z < -30) return 6;
-  if (x > -18 && x < 18 && z > -56 && z < -24 && y > -1 && y < 4) return 0.04;
+  if (x > -18 && x < 18 && z > -56 && z < -24 && y > -1 && y < 4 && !inHqStairwell(x, z)) return 0.04;
   const downtown = downtownGroundHeight(x, z, y);
   if (downtown !== null) return downtown;
   return 0;
 }
 
 export function inVault(x: number, z: number, y: number): boolean {
+  if (y < -3 && inServicePassage(x, z, y)) return true;
   return y < -3 && x > -20 && x < 20 && z < -22 && z > -96;
 }
 
@@ -83,6 +96,10 @@ export class WorldBuilder {
     const downtown = buildDowntown(group, this.mats, colliders, covers, lamps);
     this.buildHeadquarters(group, colliders, interactables, lamps);
     this.buildVault(group, colliders, interactables, lamps);
+    buildUndergroundNetwork(group, this.mats, colliders, interactables, lamps);
+    buildAccessibleInteriors(group, this.mats, colliders, interactables, lamps);
+    buildLandmarks(group, this.mats, this.tex, colliders, lamps);
+    dressInteriorLighting(group, lamps);
     const goldBars = this.buildGold(group);
     const cashStacks = this.buildCash(group);
     const vaultDoor = this.buildVaultDoor(group, interactables);
@@ -113,7 +130,9 @@ export class WorldBuilder {
     const hq = new THREE.Group();
     const black = this.mats.hqBlack;
     const gold = this.mats.gold;
-    addMesh(hq, new THREE.BoxGeometry(36, 42, 4), black, 0, 21, -54);
+    addMesh(hq, new THREE.BoxGeometry(14.6, 42, 4), black, -10.7, 21, -54);
+    addMesh(hq, new THREE.BoxGeometry(14.6, 42, 4), black, 10.7, 21, -54);
+    addMesh(hq, new THREE.BoxGeometry(6.8, 36.4, 4), black, 0, 23.8, -54);
     addMesh(hq, new THREE.BoxGeometry(4, 42, 28), black, -18, 21, -40);
     addMesh(hq, new THREE.BoxGeometry(4, 42, 28), black, 18, 21, -40);
     addMesh(hq, new THREE.BoxGeometry(14, 42, 2.2), black, -11, 21, -25.2);
@@ -177,7 +196,9 @@ export class WorldBuilder {
 
     group.add(hq);
 
-    colliders.push(boxAABB(0, 0, -54, 36, 42, 4));
+    colliders.push(boxAABB(-10.7, 0, -54, 14.6, 42, 4));
+    colliders.push(boxAABB(10.7, 0, -54, 14.6, 42, 4));
+    colliders.push(boxAABB(0, 5.4, -54, 6.8, 36.6, 4));
     colliders.push(boxAABB(-18, 0, -40, 4, 42, 28));
     colliders.push(boxAABB(18, 0, -40, 4, 42, 28));
     colliders.push(boxAABB(-11, 0, -25.2, 14, 42, 2.2));
@@ -230,8 +251,11 @@ export class WorldBuilder {
   ): void {
     const v = new THREE.Group();
     addMesh(v, new THREE.BoxGeometry(40, 0.2, 74), this.mats.steel, 0, -10.05, -58, false, true);
+    addMesh(v, new THREE.BoxGeometry(40, 0.24, 74), this.mats.concrete, 0, -4.12, -58, false, true);
     addMesh(v, new THREE.BoxGeometry(40, 6, 0.5), this.mats.steel, 0, -7, -22.2);
-    addMesh(v, new THREE.BoxGeometry(40, 6, 0.5), this.mats.steel, 0, -7, -95.5);
+    addMesh(v, new THREE.BoxGeometry(16.4, 6, 0.5), this.mats.steel, -11.8, -7, -95.5);
+    addMesh(v, new THREE.BoxGeometry(16.4, 6, 0.5), this.mats.steel, 11.8, -7, -95.5);
+    addMesh(v, new THREE.BoxGeometry(6.8, 1.4, 0.5), this.mats.steel, 0, -4.7, -95.5);
     addMesh(v, new THREE.BoxGeometry(0.5, 6, 74), this.mats.steel, -20, -7, -58);
     addMesh(v, new THREE.BoxGeometry(0.5, 6, 74), this.mats.steel, 20, -7, -58);
     addMesh(v, new THREE.BoxGeometry(12, 6, 0.4), this.mats.steel, -13, -7, -48);
@@ -267,7 +291,9 @@ export class WorldBuilder {
 
     group.add(v);
     colliders.push(boxAABB(0, -10, -22.2, 40, 6, 0.5));
-    colliders.push(boxAABB(0, -10, -95.5, 40, 6, 0.5));
+    colliders.push(boxAABB(-11.8, -10, -95.5, 16.4, 6, 0.5));
+    colliders.push(boxAABB(11.8, -10, -95.5, 16.4, 6, 0.5));
+    colliders.push(boxAABB(0, -4.2, -95.5, 6.8, 1.4, 0.5));
     colliders.push(boxAABB(-20, -10, -58, 0.5, 6, 74));
     colliders.push(boxAABB(20, -10, -58, 0.5, 6, 74));
     colliders.push(boxAABB(-13, -10, -48, 12, 6, 0.4));

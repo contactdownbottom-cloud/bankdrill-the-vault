@@ -62,6 +62,7 @@ export interface HudState {
   cameraLabel: string;
   cameraLabelP2: string;
   backend: string;
+  perf?: string;
   coop: boolean;
   character: FreeRoamCharacterId;
   partnerCharacter: FreeRoamCharacterId | null;
@@ -381,6 +382,7 @@ export class UI {
         <div class="hud-tr">
           <div class="fps" id="hud-fps">60 FPS</div>
           <div class="stat-label" id="hud-backend">AABB · WebGL 2</div>
+          <div class="stat-label hidden" id="hud-perf"></div>
           <div class="stat-label" id="hud-weather">Rain · Night</div>
           <div class="stat-value" id="hud-score">0</div>
           <div class="stat-label" id="hud-cash">$0</div>
@@ -714,6 +716,11 @@ export class UI {
     (this.root.querySelector('#hud-fps') as HTMLElement).textContent = `${state.fps.toFixed(0)} FPS · ${state.frameMs.toFixed(1)} ms`;
     const backend = this.root.querySelector('#hud-backend');
     if (backend) backend.textContent = state.backend;
+    const perf = this.root.querySelector('#hud-perf') as HTMLElement | null;
+    if (perf) {
+      perf.textContent = state.perf ?? '';
+      perf.classList.toggle('hidden', !state.perf);
+    }
     (this.root.querySelector('#hud-weather') as HTMLElement).textContent = `${state.weather} · ${state.timeName}`;
     this.hud.classList.toggle('coop', state.coop);
     (this.root.querySelector('#hud-score') as HTMLElement).textContent = String(state.score);
@@ -1130,6 +1137,8 @@ export class UI {
       </select>
       <label>Time of Day</label>
       <input id="set-time" type="range" min="0" max="1" step="0.01" value="${this.save.timeOfDay}" />
+      <label>Streaming Readout</label>
+      <input id="set-perf" type="checkbox" ${g.showPerf ? 'checked' : ''} />
       <label>Jump Remap</label>
       <select id="set-jump">
         <option value="0">A / Cross</option>
@@ -1159,6 +1168,7 @@ export class UI {
     this.save.audio.music = Number((grid.querySelector('#set-music') as HTMLInputElement).value);
     this.save.weather = (grid.querySelector('#set-weather') as HTMLSelectElement).value as WeatherKind;
     this.save.timeOfDay = Number((grid.querySelector('#set-time') as HTMLInputElement).value);
+    this.save.graphics.showPerf = (grid.querySelector('#set-perf') as HTMLInputElement).checked;
     this.save.controls.gamepad.jump = Number((grid.querySelector('#set-jump') as HTMLSelectElement).value);
   }
 

@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import type { WeatherKind } from '../core/types';
 
 export class WeatherSystem {
-  kind: WeatherKind = 'rain';
-  timeOfDay = 0.84;
+  kind: WeatherKind = 'clear';
+  timeOfDay = 0.5;
   cycleEnabled = true;
   weatherTimer = 0;
   lightning = 0;
@@ -17,6 +17,7 @@ export class WeatherSystem {
   sky: THREE.Mesh;
   private skyMat: THREE.ShaderMaterial;
   scene: THREE.Scene;
+  ambient: THREE.AmbientLight;
 
   constructor(scene: THREE.Scene, particleScale: number) {
     this.scene = scene;
@@ -39,28 +40,29 @@ export class WeatherSystem {
     this.rain = new THREE.Points(geo, mat);
     scene.add(this.rain);
 
-    this.fog = new THREE.FogExp2(0x0b1018, 0.012);
+    this.fog = new THREE.FogExp2(0x9eb4c8, 0.0038);
     scene.fog = this.fog;
 
-    this.hemi = new THREE.HemisphereLight(0x9eb6d4, 0x2a2418, 0.85);
+    this.hemi = new THREE.HemisphereLight(0xd4e6f8, 0x8a7350, 1.22);
     scene.add(this.hemi);
-    const ambient = new THREE.AmbientLight(0x6d7c90, 0.28);
-    scene.add(ambient);
+    this.ambient = new THREE.AmbientLight(0xc5d2e0, 0.42);
+    scene.add(this.ambient);
 
-    this.sun = new THREE.DirectionalLight(0xffe2b0, 2.2);
+    this.sun = new THREE.DirectionalLight(0xfff1d2, 2.9);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.camera.near = 2;
-    this.sun.shadow.camera.far = 180;
-    this.sun.shadow.camera.left = -70;
-    this.sun.shadow.camera.right = 70;
-    this.sun.shadow.camera.top = 70;
-    this.sun.shadow.camera.bottom = -70;
-    this.sun.shadow.bias = -0.00025;
+    this.sun.shadow.camera.far = 140;
+    this.sun.shadow.camera.left = -46;
+    this.sun.shadow.camera.right = 46;
+    this.sun.shadow.camera.top = 46;
+    this.sun.shadow.camera.bottom = -46;
+    this.sun.shadow.bias = -0.00018;
+    this.sun.shadow.normalBias = 0.035;
     scene.add(this.sun);
     scene.add(this.sun.target);
 
-    this.fill = new THREE.DirectionalLight(0x6f8fb8, 0.35);
+    this.fill = new THREE.DirectionalLight(0xb9d2f0, 0.72);
     this.fill.position.set(-30, 20, 10);
     scene.add(this.fill);
 
@@ -68,10 +70,10 @@ export class WeatherSystem {
       side: THREE.BackSide,
       depthWrite: false,
       uniforms: {
-        topColor: { value: new THREE.Color(0x0b1220) },
-        bottomColor: { value: new THREE.Color(0x1a140e) },
+        topColor: { value: new THREE.Color(0x4d7fb0) },
+        bottomColor: { value: new THREE.Color(0xc9d6e4) },
         sunDir: { value: new THREE.Vector3(0.3, 0.4, 0.2) },
-        sunColor: { value: new THREE.Color(0xffc27a) },
+        sunColor: { value: new THREE.Color(0xfff2cc) },
       },
       vertexShader: `
         varying vec3 vWorld;
@@ -110,6 +112,10 @@ export class WeatherSystem {
     this.kind = kind;
   }
 
+  isNight(): boolean {
+    return this.timeName() === 'Night';
+  }
+
   timeName(): string {
     const t = this.timeOfDay;
     if (t < 0.22 || t > 0.92) return 'Night';
@@ -121,10 +127,10 @@ export class WeatherSystem {
 
   update(dt: number, focus: THREE.Vector3, rainEnabled: boolean, onThunder?: () => void): void {
     if (this.cycleEnabled) {
-      this.timeOfDay = (this.timeOfDay + dt * 0.0045) % 1;
+      this.timeOfDay = (this.timeOfDay + dt * 0.0022) % 1;
     }
     this.weatherTimer += dt;
-    if (this.weatherTimer > 55) {
+    if (this.weatherTimer > 90) {
       this.weatherTimer = 0;
       const order: WeatherKind[] = ['clear', 'rain', 'storm', 'fog'];
       this.kind = order[(order.indexOf(this.kind) + 1) % order.length];
@@ -134,19 +140,24 @@ export class WeatherSystem {
     const sunAngle = t * Math.PI * 2 - Math.PI * 0.5;
     const sunY = Math.sin(sunAngle);
     const sunX = Math.cos(sunAngle);
-    this.sun.position.set(focus.x + sunX * 80, Math.max(8, sunY * 90), focus.z + 30);
+    this.sun.position.set(focus.x + sunX * 70, Math.max(18, sunY * 88), focus.z + 28);
     this.sun.target.position.copy(focus);
+    this.sun.shadow.camera.updateProjectionMatrix();
 
     const night = sunY < 0.05;
     const golden = sunY > 0.05 && sunY < 0.28;
-    const dayColor = golden ? 0xffc27a : night ? 0x8aa0c8 : 0xfff1d2;
+    const dayColor = golden ? 0xffc27a : night ? 0xb7c8e4 : 0xfff1d2;
     this.sun.color.setHex(dayColor);
-    this.sun.intensity = night ? 0.55 : golden ? 1.7 : 2.4;
-    this.hemi.intensity = night ? 0.62 : 0.7;
-    this.hemi.color.setHex(night ? 0x8aa0c4 : 0xb9cce0);
+    this.sun.intensity = night ? 0.95 : golden ? 2.35 : 2.95;
+    this.hemi.intensity = night ? 0.62 : 1.22;
+    this.hemi.color.setHex(night ? 0x9bb4d4 : 0xd4e6f8);
+    this.hemi.groundColor.setHex(night ? 0x3a3428 : 0x8a7350);
+    this.ambient.intensity = night ? 0.38 : 0.46;
+    this.fill.intensity = night ? 0.48 : 0.78;
+    this.fill.position.set(focus.x - 28, focus.y + 18, focus.z + 12);
 
-    const top = night ? 0x070b14 : golden ? 0x2a1a28 : 0x4d7fb0;
-    const bot = night ? 0x14100c : golden ? 0xc47a3a : 0xc9d6e4;
+    const top = night ? 0x152033 : golden ? 0x2a1a28 : 0x4d7fb0;
+    const bot = night ? 0x2a241c : golden ? 0xc47a3a : 0xc9d6e4;
     (this.skyMat.uniforms.topColor.value as THREE.Color).setHex(top);
     (this.skyMat.uniforms.bottomColor.value as THREE.Color).setHex(bot);
     (this.skyMat.uniforms.sunDir.value as THREE.Vector3).set(sunX, Math.max(0.05, sunY), 0.25);
@@ -175,11 +186,11 @@ export class WeatherSystem {
     this.lightning = Math.max(0, this.lightning - dt * 3.5);
     if (this.lightning > 0) this.sun.intensity += this.lightning * 4;
 
-    if (this.kind === 'fog') this.fog.density = night ? 0.028 : 0.02;
-    else if (this.kind === 'storm') this.fog.density = 0.016;
-    else if (this.kind === 'rain') this.fog.density = 0.012;
-    else this.fog.density = night ? 0.007 : 0.005;
-    this.fog.color.setHex(night ? 0x0b1018 : golden ? 0x3a2a22 : 0x8aa0b4);
+    if (this.kind === 'fog') this.fog.density = night ? 0.016 : 0.01;
+    else if (this.kind === 'storm') this.fog.density = 0.01;
+    else if (this.kind === 'rain') this.fog.density = 0.0065;
+    else this.fog.density = night ? 0.005 : 0.0032;
+    this.fog.color.setHex(night ? 0x1a2433 : golden ? 0x6a4a38 : 0x9eb4c8);
     this.scene.background = this.fog.color;
   }
 }

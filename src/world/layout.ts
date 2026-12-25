@@ -27,7 +27,25 @@ export const LANDMARKS: { name: string; x: number; z: number }[] = [
   { name: 'Downtown Commercial Block', x: -70, z: -8 },
   { name: 'Parking Garage', x: GARAGE.x, z: GARAGE.z },
   { name: 'Underground Vault', x: 0, z: -58 },
+  { name: 'Genesee Wings Tower', x: -60, z: -26 },
+  { name: 'Midtown Spire', x: 16, z: 26 },
+  { name: 'Exchange Plaza Tower', x: 16, z: -78 },
+  { name: 'Riverfront Civic Exchange', x: 40, z: 26 },
+  { name: 'Service Passage Exit', x: 42, z: -108 },
 ];
+
+export const STOREFRONTS = [
+  { id: 'annex-west', x: -48, z: 16, w: 14, d: 12, door: 'south' as const },
+  { id: 'annex-east', x: 22, z: 16, w: 14, d: 12, door: 'south' as const },
+];
+
+export const PASSAGE = {
+  vaultMouthZ: -94,
+  southZ: -118,
+  eastX: 42,
+  exitZ: -108,
+  halfW: 2.6,
+};
 
 export function inMap(x: number, z: number, pad = 0): boolean {
   return x >= MAP_BOUNDS.minX + pad && x <= MAP_BOUNDS.maxX - pad && z >= MAP_BOUNDS.minZ + pad && z <= MAP_BOUNDS.maxZ - pad;
@@ -81,6 +99,22 @@ export function inGarage(x: number, z: number): boolean {
   return Math.abs(x - GARAGE.x) < GARAGE.w / 2 - 0.6 && Math.abs(z - GARAGE.z) < GARAGE.d / 2 - 0.6;
 }
 
+export function inStorefront(x: number, z: number): boolean {
+  return STOREFRONTS.some((s) => Math.abs(x - s.x) < s.w / 2 - 0.4 && Math.abs(z - s.z) < s.d / 2 - 0.4);
+}
+
+export function inServicePassage(x: number, z: number, y: number): boolean {
+  if (y > -2.2) return false;
+  const ns = Math.abs(x) < PASSAGE.halfW + 0.4 && z < PASSAGE.vaultMouthZ + 1 && z > PASSAGE.southZ - 1;
+  const ew = Math.abs(z - PASSAGE.southZ) < PASSAGE.halfW + 0.4 && x > -1 && x < PASSAGE.eastX + 1;
+  const ramp = Math.abs(x - PASSAGE.eastX) < 3.2 && z > PASSAGE.southZ - 1 && z < PASSAGE.exitZ + 8;
+  return ns || ew || ramp;
+}
+
+export function inHqStairwell(x: number, z: number): boolean {
+  return Math.abs(x) < 2.6 && z < -50.2 && z > -57.4;
+}
+
 function bridgeHeight(x: number): number {
   if (x <= 36 || x >= 80) return 0;
   if (x < 42) return ((x - 36) / 6) * BRIDGE_DECK;
@@ -99,12 +133,35 @@ export function downtownGroundHeight(x: number, z: number, y: number): number | 
     }
     return 0.02;
   }
+  if (inStorefront(x, z) && y > -1 && y < 4) return 0.06;
+  if (inHqStairwell(x, z) && y > -11 && y < 1.4) {
+    const t = THREE_CLAMP((z + 50.2) / -7.2);
+    return -10 * t;
+  }
+  if (inServicePassage(x, z, y) || (y < -2.2 && inServicePassage(x, z, -10))) {
+    if (Math.abs(x - PASSAGE.eastX) < 3.2 && z > PASSAGE.exitZ - 2) {
+      const t = THREE_CLAMP((PASSAGE.exitZ + 6 - z) / 12);
+      return -10 * (1 - t);
+    }
+    return -10;
+  }
   if (inRiverChannel(x, z)) return -1.6;
+  const bank = Math.abs(x - RIVER_X);
+  if (bank > RIVER_HALF && bank < RIVER_HALF + 6 && y > -2 && y < 2) {
+    const t = (bank - RIVER_HALF) / 6;
+    return -1.15 + t * 1.15;
+  }
   return null;
 }
 
+function THREE_CLAMP(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
 export function districtName(x: number, z: number, y: number): string {
+  if (y < -3 && inServicePassage(x, z, y)) return 'Underground Service Passage';
   if (y < -3 && x > -20 && x < 20 && z < -22 && z > -96) return 'Underground Vault';
+  if (inStorefront(x, z)) return 'Downtown Annex Interior';
   if (x > -18 && x < 18 && z > -56 && z < -24) return 'BANKDRILL HQ';
   if (x > -22 && x < 22 && z > -24 && z < -10) return 'BANKDRILL HQ';
   if (onMainStreetBridge(x, z)) return 'Main Street Bridge';
@@ -118,6 +175,10 @@ export function districtName(x: number, z: number, y: number): string {
   if (Math.abs(x - ST_PAUL_X) < 10) return 'St. Paul St';
   if (Math.abs(x - SOUTH_AVE_X) < 10) return 'South Ave';
   if (x < -40 && z > -30 && z < 40) return 'Downtown Commercial Block';
+  if (Math.hypot(x + 60, z + 26) < 16) return 'Genesee Wings Tower';
+  if (Math.hypot(x - 16, z - 26) < 14) return 'Midtown Spire';
+  if (Math.hypot(x - 16, z + 78) < 14) return 'Exchange Plaza Tower';
+  if (Math.hypot(x - 40, z - 26) < 14) return 'Riverfront Civic Exchange';
   if (x > 78) return 'East End Downtown';
   return 'Downtown Rochester';
 }

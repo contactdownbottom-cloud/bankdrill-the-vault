@@ -109,6 +109,9 @@ export async function dressMintWorld(
   }
 
   const artDeco = await take('artDecoSkyscraper', MINT_MODEL_URLS.artDecoSkyscraper, { height: 64 });
+  if (artDeco) {
+    placeClone(root, artDeco, { x: -60, z: -26, yaw: Math.PI });
+  }
   const glassOffice = await take('glassOfficeBuilding', MINT_MODEL_URLS.glassOfficeBuilding, { height: 42 });
   const modernOffice = await take('modernOfficeSkyscraper', MINT_MODEL_URLS.modernOfficeSkyscraper, { height: 58 });
   const storefront = await take('downtownStorefrontRow', MINT_MODEL_URLS.downtownStorefrontRow, { width: 18 });
@@ -127,6 +130,12 @@ export async function dressMintWorld(
       if (Math.abs(x - RIVER_X) < 24) continue;
       if (Math.abs(x - GARAGE.x) < 16 && Math.abs(z - GARAGE.z) < 16) continue;
       if (x === 0 && Math.abs(z) < 16) continue;
+      if (Math.abs(x + 60) < 20 && Math.abs(z + 26) < 20) continue;
+      if (Math.abs(x - 16) < 16 && Math.abs(z - 26) < 16) continue;
+      if (Math.abs(x - 16) < 16 && Math.abs(z + 78) < 16) continue;
+      if (Math.abs(x - 40) < 16 && Math.abs(z - 26) < 16) continue;
+      if (Math.abs(x + 48) < 16 && Math.abs(z - 16) < 16) continue;
+      if (Math.abs(x - 22) < 16 && Math.abs(z - 16) < 16) continue;
       const model = skylineModels[skylineIndex % skylineModels.length];
       if (!model) continue;
       const yaw = z >= 0 ? Math.PI : 0;
@@ -135,14 +144,12 @@ export async function dressMintWorld(
     }
   }
   if (storefront) {
-    placeClone(root, storefront, { x: -48, z: 14, yaw: Math.PI });
     placeClone(root, storefront, { x: -48, z: -14, yaw: 0 });
-    placeClone(root, storefront, { x: 22, z: 14, yaw: Math.PI });
+    placeClone(root, storefront, { x: 22, z: -14, yaw: 0 });
   }
 
   if (garage) {
-    hideNamed(world.group, ['proc-garage']);
-    placeClone(root, garage, { x: GARAGE.x, z: GARAGE.z, yaw: Math.PI / 2 });
+    placeClone(root, garage, { x: GARAGE.x - 18, z: GARAGE.z + 18, yaw: Math.PI / 2 });
   }
 
   if (flyover) {

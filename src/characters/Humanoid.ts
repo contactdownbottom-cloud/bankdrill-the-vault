@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { AnimState, FreeRoamCharacterId, WeaponId } from '../core/types';
 import type { MaterialLibrary } from '../gfx/Materials';
+import { makeCharacterReadable } from '../gfx/LightingRig';
 import type { IntruderId } from '../missions/mission01/types';
 
 export type HumanoidKind = FreeRoamCharacterId | IntruderId | 'enemy' | 'civilian';
@@ -429,7 +430,7 @@ function buildGuardTwo(mats: MaterialLibrary): BuiltHumanoid & { extras: THREE.O
   const rShin = new THREE.Group();
   const weaponMount = new THREE.Group();
   const cloth = mats.tactical.clone();
-  cloth.color.set(0x1b2433);
+  cloth.color.set(0x2c3a4e);
   const armor = mats.hqBlack;
 
   hips.position.y = 1.04;
@@ -1577,7 +1578,9 @@ export function createHumanoid(
             : buildGeneric(kind === 'civilian' ? 'civilian' : 'enemy', mats, opts);
   root.userData.kind = kind;
   root.userData.hipHeight = HIP_HEIGHT[kind] ?? 0.98;
-  return assembleRig(root, built);
+  const rig = assembleRig(root, built);
+  makeCharacterReadable(rig.root);
+  return rig;
 }
 
 export function setMask(rig: HumanoidRig, on: boolean, kind: HumanoidKind): void {

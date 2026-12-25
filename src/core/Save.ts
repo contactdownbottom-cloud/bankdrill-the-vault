@@ -30,6 +30,7 @@ export function defaultGraphics(): GraphicsSettings {
     pixelRatio: Math.min(window.devicePixelRatio || 1, 1.75),
     shadowMapSize: 2048,
     particleScale: 1,
+    showPerf: false,
   };
 }
 
@@ -53,7 +54,7 @@ export function defaultAudio(): AudioSettings {
 
 export function defaultSave(): SaveData {
   return {
-    version: 1,
+    version: 2,
     campaignUnlocked: 1,
     campaignCompleted: [],
     scores: {},
@@ -71,8 +72,8 @@ export function defaultSave(): SaveData {
     graphics: defaultGraphics(),
     controls: defaultControls(),
     audio: defaultAudio(),
-    weather: 'rain',
-    timeOfDay: 0.84,
+    weather: 'clear',
+    timeOfDay: 0.5,
     lastMode: 'campaign',
     lastMissionId: 1,
     playTime: 0,
@@ -85,9 +86,13 @@ export function loadSave(): SaveData {
     if (!raw) return defaultSave();
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     const base = defaultSave();
+    const migratedNightDefault = (parsed.version ?? 1) < 2;
     return {
       ...base,
       ...parsed,
+      version: 2,
+      weather: migratedNightDefault ? 'clear' : (parsed.weather ?? base.weather),
+      timeOfDay: migratedNightDefault ? 0.5 : (parsed.timeOfDay ?? base.timeOfDay),
       loadouts: {
         guardOne: { ...base.loadouts.guardOne, ...parsed.loadouts?.guardOne },
         guardTwo: { ...base.loadouts.guardTwo, ...parsed.loadouts?.guardTwo },

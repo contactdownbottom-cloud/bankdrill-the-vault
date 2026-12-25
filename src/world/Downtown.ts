@@ -14,7 +14,9 @@ import {
   SOUTH_AVE_X,
   STATE_STREET_X,
   ST_PAUL_X,
+  STOREFRONTS,
 } from './layout';
+import { DOWNTOWN_BOUNDARY, LANDMARK_FOOTPRINTS } from '../data/rochesterGeoRef';
 
 export interface DowntownBuild {
   water: THREE.Mesh;
@@ -83,9 +85,15 @@ export function buildDowntown(
   covers: CoverPoint[],
   lamps: THREE.PointLight[],
 ): DowntownBuild {
-  buildGround(group, mats);
-  buildRoads(group, mats);
-  const river = buildRiverAndBridges(group, mats, colliders, lamps);
+  const terrain = new THREE.Group();
+  terrain.name = 'chunk-terrain';
+  buildGround(terrain, mats);
+  buildRoads(terrain, mats);
+  group.add(terrain);
+  const riverRoot = new THREE.Group();
+  riverRoot.name = 'chunk-river';
+  const river = buildRiverAndBridges(riverRoot, mats, colliders, lamps);
+  group.add(riverRoot);
   const buildings = new THREE.Group();
   buildings.name = 'proc-city-buildings';
   buildCityBlocks(buildings, mats, colliders, covers);
@@ -99,11 +107,17 @@ export function buildDowntown(
   const trafficLights = buildTrafficLights(trafficRoot, mats);
   group.add(trafficRoot);
   const garage = new THREE.Group();
-  garage.name = 'proc-garage';
-  buildParkingGarage(garage, mats, colliders);
+  garage.name = 'chunk-garage';
+  buildParkingGarage(garage, mats, colliders, lamps);
   group.add(garage);
-  buildBoundary(group, mats, colliders);
-  buildSkyline(group, mats);
+  const bounds = new THREE.Group();
+  bounds.name = 'chunk-boundary';
+  buildBoundary(bounds, mats, colliders);
+  group.add(bounds);
+  const skyline = new THREE.Group();
+  skyline.name = 'chunk-skyline';
+  buildSkyline(skyline, mats);
+  group.add(skyline);
   return { ...river, trafficLights };
 }
 
@@ -155,6 +169,8 @@ function buildRoads(group: THREE.Group, mats: MaterialLibrary): void {
         addMesh(group, new THREE.BoxGeometry(0.55, 0.025, 3.4), white, x + i * 0.85, 0.035, z - 6.4, false, false);
         addMesh(group, new THREE.BoxGeometry(3.4, 0.025, 0.55), white, x - 6.4, 0.035, z + i * 0.85, false, false);
       }
+      addMesh(group, new THREE.BoxGeometry(6.8, 0.03, 0.28), white, x, 0.04, z - 5.4, false, false);
+      addMesh(group, new THREE.BoxGeometry(0.28, 0.03, 6.8), white, x - 5.4, 0.04, z, false, false);
     }
   }
   const alleys: [number, number, number, number][] = [
@@ -317,6 +333,8 @@ function cityBuildings(): BuildingSpec[] {
     if (Math.abs(b.x - RIVER_X) < 24) continue;
     if (Math.abs(b.x - GARAGE.x) < 16 && Math.abs(b.z - GARAGE.z) < 16) continue;
     if (b.x === 0 && Math.abs(b.z) < 16) continue;
+    if (LANDMARK_FOOTPRINTS.some((lm) => Math.abs(b.x - lm.x) < 18 && Math.abs(b.z - lm.z) < 18)) continue;
+    if (STOREFRONTS.some((s) => Math.abs(b.x - s.x) < 16 && Math.abs(b.z - s.z) < 16)) continue;
     const seed = Math.abs(Math.sin(b.x * 12.1 + b.z * 4.7));
     const w = 12 + seed * 8;
     const d = 12 + ((seed * 17) % 7);
@@ -350,6 +368,8 @@ function cityBuildings(): BuildingSpec[] {
     if (Math.abs(b.x) < 22 && b.z < -8 && b.z > -62) return false;
     if (Math.abs(b.x - RIVER_X) < b.w / 2 + 18) return false;
     if (Math.abs(b.x) < 14 && Math.abs(b.z) < 14) return false;
+    if (LANDMARK_FOOTPRINTS.some((lm) => Math.abs(b.x - lm.x) < lm.w / 2 + 8 && Math.abs(b.z - lm.z) < lm.d / 2 + 8)) return false;
+    if (STOREFRONTS.some((s) => Math.abs(b.x - s.x) < 12 && Math.abs(b.z - s.z) < 12)) return false;
     return true;
   });
 }
@@ -563,7 +583,7 @@ function buildTrafficLights(group: THREE.Group, mats: MaterialLibrary): { group:
   return lights;
 }
 
-function buildParkingGarage(group: THREE.Group, mats: MaterialLibrary, colliders: AABB[]): void {
+function buildParkingGarage(group: THREE.Group, mats: MaterialLibrary, colliders: AABB[], lamps: THREE.PointLight[]): void {
   const { x, z, w, d } = GARAGE;
   addMesh(group, new THREE.BoxGeometry(w, 10.2, 0.5), mats.concrete, x, 5.1, z - d / 2);
   addMesh(group, new THREE.BoxGeometry(w, 10.2, 0.5), mats.concrete, x, 5.1, z + d / 2);
@@ -583,6 +603,18 @@ function buildParkingGarage(group: THREE.Group, mats: MaterialLibrary, colliders
   sign.position.set(x + w / 2 + 0.3, 4.4, z);
   sign.rotation.y = Math.PI / 2;
   group.add(sign);
+  for (const y of [2.6, 5.6, 8.6]) {
+    const light = new THREE.PointLight(0xfff1d0, 16, 18, 1.6);
+    light.position.set(x, y, z);
+    group.add(light);
+    lamps.push(light);
+    const fixture = new THREE.Mesh(
+      new THREE.BoxGeometry(2.2, 0.08, 0.4),
+      new THREE.MeshStandardMaterial({ color: 0xfff4d2, emissive: 0xffd27a, emissiveIntensity: 2.1 }),
+    );
+    fixture.position.set(x, y + 0.35, z);
+    group.add(fixture);
+  }
 }
 
 function buildBoundary(group: THREE.Group, mats: MaterialLibrary, colliders: AABB[]): void {
@@ -608,6 +640,16 @@ function buildBoundary(group: THREE.Group, mats: MaterialLibrary, colliders: AAB
     for (let x = -150; x <= 150; x += 30) {
       addMesh(group, new THREE.BoxGeometry(1.4, 7.2, 1.4), mats.concrete, x, 3.6, z);
     }
+  }
+  for (const mark of DOWNTOWN_BOUNDARY.labels) {
+    addMesh(group, new THREE.CylinderGeometry(0.12, 0.16, 3.4, 8), mats.gold, mark.x, 1.7, mark.z);
+    const plate = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.4, 1.2),
+      new THREE.MeshStandardMaterial({ map: signTexture(mark.text, 'DOWNTOWN LIMIT'), emissive: 0x3a2e10, emissiveIntensity: 0.4 }),
+    );
+    plate.position.set(mark.x, 3.6, mark.z);
+    if (Math.abs(mark.x) > 100) plate.rotation.y = mark.x > 0 ? -Math.PI / 2 : Math.PI / 2;
+    group.add(plate);
   }
 }
 
