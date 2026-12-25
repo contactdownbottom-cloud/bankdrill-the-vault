@@ -34,6 +34,7 @@ import { AmbientLife } from './world/Ambient';
 import { WeatherSystem } from './world/Weather';
 import { WorldBuilder, groundHeight, type WorldData } from './world/World';
 import { AssetLoader } from './assets/AssetLoader';
+import { dressMintWorld, type MintDressingResult } from './world/MintWorld';
 import { createGameRenderer, probeWebGPU, type RendererBackendInfo } from './gfx/RendererBackend';
 import { PhysicsWorld } from './physics/PhysicsWorld';
 import { clampToMap, inRiverChannel, nearBoundary, PATROL_POINT, RIVER_HALF, RIVER_X } from './world/layout';
@@ -173,6 +174,7 @@ export class Game {
   mission01Manager!: Mission01Manager;
   mission01!: Mission01GameMode;
   cineGuards: { rig: HumanoidRig; pos: THREE.Vector3 }[] = [];
+  mintDressing: MintDressingResult | null = null;
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.canvas = canvas;
@@ -293,6 +295,11 @@ export class Game {
     await this.physics.init(this.world.colliders);
     this.rendererInfo = await probeWebGPU(this.rendererInfo);
     await this.assets.preloadCatalog();
+    try {
+      this.mintDressing = await dressMintWorld(this.assets, this.world, this.vehicle);
+    } catch {
+      this.mintDressing = { loaded: [], failed: ['dressMintWorld'], suvApplied: false, vaultDoorApplied: false };
+    }
   }
 
   private buildEnvironment(): void {

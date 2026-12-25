@@ -4,6 +4,8 @@ A fully playable 3D third-person urban action-adventure browser game set in down
 
 Play live: https://contactdownbottom-cloud.github.io/bankdrill-the-vault/
 
+Commercial CC0 1.0 asset provenance is recorded in `ASSET_LICENSES.md` and `public/assets/models/manifest.json`.
+
 ## Run
 
 ```bash
@@ -22,12 +24,13 @@ npm run preview
 
 - Three.js WebGL2 renderer with ACES Filmic tone mapping, PBR materials, soft shadows, bloom, and procedural canvas textures
 - Rapier 3D collision for players, partner, enemies, and the armored SUV, with AABB fallback if Rapier cannot start
-- GLB/GLTF and FBX loader with procedural fallbacks until authored models are added under `public/assets/models/`
+- GLB/GLTF and FBX loader with procedural fallbacks, plus cached Mint CC0 `.glb` models under `public/assets/models/`
 - WebGPU capability probe; gameplay currently stays on WebGL 2 because the post stack is WebGL-only
 - Day/night cycle and dynamic weather: clear, rain, storm, fog
 - Connected downtown Rochester world: map boundary, Main / Broad / State / Exchange / St. Paul streets, city blocks, north-south Genesee River, Main Street Bridge, Broad Street Bridge, enterable parking garage, HQ plaza, and underground vault
 - Live downtown minimap and district HUD with Mission 01 objective markers
-- CC0 Poly Haven 1K PBR maps for asphalt, brick, concrete, limestone, and granite
+- CC0 Poly Haven and ambientCG 1K PBR maps for downtown roads, weathered asphalt, sidewalks, plaza tiles, vault steel, brick, concrete, and glass facades
+- Mint CC0 1.0 downtown architecture, street props, city vehicles, BANKDRILL HQ bank facades, underground vault door, and the drivable Armored Black SUV
 - Official Guard One and Guard Two character art on the title, select, armory, Mission 01 Step 7, and gameplay HUD
 - Official weapon renders for Guard One's black pistol, Guard One's tactical rifle, and Guard Two's gold AK-47 on armory cards, the weapon wheel, and the gameplay HUD
 - Guard One and Guard Two with hierarchical 3D rigs, procedural animation, abilities, armory loadouts, and combat/action/locomotion reference sheets

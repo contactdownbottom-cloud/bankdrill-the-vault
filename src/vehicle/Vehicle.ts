@@ -4,6 +4,7 @@ import { groundHeight } from '../world/World';
 import { clampToMap } from '../world/layout';
 import type { MaterialLibrary } from '../gfx/Materials';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
+import { snapToGround } from '../assets/fitModel';
 
 export class ArmoredVehicle {
   group: THREE.Group;
@@ -12,6 +13,7 @@ export class ArmoredVehicle {
   speed = 0;
   occupied = false;
   headlights: THREE.SpotLight[] = [];
+  authoredBody: THREE.Group | null = null;
   private mats: MaterialLibrary;
 
   constructor(mats: MaterialLibrary, spawn: THREE.Vector3) {
@@ -28,8 +30,22 @@ export class ArmoredVehicle {
     part.rotation.set(rx, ry, rz);
     part.castShadow = true;
     part.receiveShadow = true;
+    part.userData.procedural = true;
     this.group.add(part);
     return part;
+  }
+
+  applyAuthoredBody(body: THREE.Group): void {
+    if (this.authoredBody) this.group.remove(this.authoredBody);
+    this.group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.userData.procedural) obj.visible = false;
+    });
+    body.name = 'authored-armored-suv';
+    this.authoredBody = body;
+    this.group.add(body);
+    this.group.updateMatrixWorld(true);
+    snapToGround(body, this.group.position.y);
+    body.position.y -= this.group.position.y;
   }
 
   private build(): void {

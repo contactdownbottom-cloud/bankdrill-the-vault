@@ -229,7 +229,7 @@ export class WorldBuilder {
     lamps: THREE.PointLight[],
   ): void {
     const v = new THREE.Group();
-    addMesh(v, new THREE.BoxGeometry(40, 0.2, 74), this.mats.concrete, 0, -10.05, -58, false, true);
+    addMesh(v, new THREE.BoxGeometry(40, 0.2, 74), this.mats.steel, 0, -10.05, -58, false, true);
     addMesh(v, new THREE.BoxGeometry(40, 6, 0.5), this.mats.steel, 0, -7, -22.2);
     addMesh(v, new THREE.BoxGeometry(40, 6, 0.5), this.mats.steel, 0, -7, -95.5);
     addMesh(v, new THREE.BoxGeometry(0.5, 6, 74), this.mats.steel, -20, -7, -58);

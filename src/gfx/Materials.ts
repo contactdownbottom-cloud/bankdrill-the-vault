@@ -39,7 +39,9 @@ export function pbrMaterial(
 
 export class MaterialLibrary {
   asphalt: THREE.MeshPhysicalMaterial;
+  weatheredAsphalt: THREE.MeshPhysicalMaterial;
   sidewalk: THREE.MeshPhysicalMaterial;
+  plaza: THREE.MeshPhysicalMaterial;
   marble: THREE.MeshPhysicalMaterial;
   concrete: THREE.MeshPhysicalMaterial;
   steel: THREE.MeshPhysicalMaterial;
@@ -74,7 +76,9 @@ export class MaterialLibrary {
 
   constructor(tex: TextureLibrary) {
     this.asphalt = pbrMaterial(tex.asphalt, { roughness: 1, metalness: 1, envMapIntensity: 1.6, clearcoat: 0.55 });
+    this.weatheredAsphalt = pbrMaterial(tex.weatheredAsphalt, { roughness: 1, metalness: 0.18, envMapIntensity: 1.35, clearcoat: 0.28 });
     this.sidewalk = pbrMaterial(tex.concrete, { color: 0xb7b3aa, roughness: 0.9, metalness: 0.05 });
+    this.plaza = pbrMaterial(tex.plaza, { roughness: 0.72, metalness: 0.08, envMapIntensity: 1.2 });
     this.marble = pbrMaterial(tex.marble, { roughness: 0.35, metalness: 0.2, envMapIntensity: 1.4, clearcoat: 0.7 });
     this.concrete = pbrMaterial(tex.concrete, { roughness: 0.92, metalness: 0.04 });
     this.steel = pbrMaterial(tex.steel, { roughness: 0.4, metalness: 1, envMapIntensity: 1.3 });
@@ -162,10 +166,14 @@ export class MaterialLibrary {
       mat.needsUpdate = true;
     };
     apply(this.asphalt, tex.asphalt);
+    apply(this.weatheredAsphalt, tex.weatheredAsphalt);
     apply(this.brick, tex.brick);
     apply(this.concrete, tex.concrete);
     apply(this.sidewalk, tex.concrete);
+    apply(this.plaza, tex.plaza);
     apply(this.limestone, tex.limestone);
     apply(this.granite, tex.granite);
+    apply(this.steel, tex.steel);
+    apply(this.windows, tex.windows);
   }
 }
