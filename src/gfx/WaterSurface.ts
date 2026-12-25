@@ -6,9 +6,9 @@ export function createRiverMaterial(): THREE.ShaderMaterial {
     uniforms: {
       uTime: { value: 0 },
       uNight: { value: 0.7 },
-      uDeep: { value: new THREE.Color(0x0b2430) },
-      uShallow: { value: new THREE.Color(0x1d4d5c) },
-      uShine: { value: new THREE.Color(0xd4af37) },
+      uDeep: { value: new THREE.Color(0x123848) },
+      uShallow: { value: new THREE.Color(0x2f7384) },
+      uShine: { value: new THREE.Color(0xf0d36a) },
     },
     vertexShader: `
       uniform float uTime;
@@ -35,11 +35,11 @@ export function createRiverMaterial(): THREE.ShaderMaterial {
         float flow = vUv.y * 8.0 + uTime * 0.35;
         float ripple = sin(vUv.x * 42.0 + flow) * 0.5 + sin(vUv.x * 17.0 - uTime * 1.8 + vUv.y * 9.0) * 0.5;
         float fres = pow(1.0 - abs(normalize(cameraPosition - vWorld).y), 2.2);
-        vec3 col = mix(uDeep, uShallow, 0.35 + ripple * 0.12 + fres * 0.4);
+        vec3 col = mix(uDeep, uShallow, 0.45 + ripple * 0.16 + fres * 0.35);
         float sparkle = pow(max(0.0, sin(vUv.x * 90.0 + uTime * 3.0) * sin(vUv.y * 70.0 - uTime * 2.2)), 12.0);
-        col += uShine * sparkle * (0.18 + uNight * 0.55);
-        col += vec3(0.35, 0.42, 0.5) * fres * 0.35;
-        gl_FragColor = vec4(col, 0.9);
+        col += uShine * sparkle * (0.22 + uNight * 0.6);
+        col += vec3(0.45, 0.55, 0.62) * fres * 0.4;
+        gl_FragColor = vec4(col, 0.94);
       }
     `,
   });

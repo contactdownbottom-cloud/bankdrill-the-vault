@@ -35,7 +35,7 @@ export class Minimap {
     const w = this.canvas.width;
     const h = this.canvas.height;
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(6,8,12,0.88)';
+    ctx.fillStyle = 'rgba(10,14,20,0.94)';
     ctx.fillRect(0, 0, w, h);
     const pad = 10;
     const spanX = MAP_BOUNDS.maxX - MAP_BOUNDS.minX;
@@ -43,11 +43,11 @@ export class Minimap {
     const sx = (x: number) => pad + ((x - MAP_BOUNDS.minX) / spanX) * (w - pad * 2);
     const sz = (z: number) => pad + ((MAP_BOUNDS.maxZ - z) / spanZ) * (h - pad * 2);
 
-    ctx.fillStyle = '#1a3340';
+    ctx.fillStyle = '#2a6d80';
     ctx.fillRect(sx(RIVER_X - RIVER_HALF), pad, sx(RIVER_X + RIVER_HALF) - sx(RIVER_X - RIVER_HALF), h - pad * 2);
 
-    ctx.strokeStyle = 'rgba(212,175,55,0.35)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(232,214,150,0.7)';
+    ctx.lineWidth = 1.4;
     for (const z of [-96, -52, 0, 52, 96]) {
       ctx.beginPath();
       ctx.moveTo(pad, sz(z));

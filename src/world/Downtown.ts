@@ -165,12 +165,23 @@ function buildRiverAndBridges(
   const waterMat = createRiverMaterial();
   const water = new THREE.Mesh(new THREE.PlaneGeometry(RIVER_HALF * 2 - 1.2, 320, 24, 48), waterMat);
   water.rotation.x = -Math.PI / 2;
-  water.position.set(RIVER_X, -0.85, 0);
+  water.position.set(RIVER_X, -0.42, 0);
   group.add(water);
 
   const bankZ = 300;
-  addMesh(group, new THREE.BoxGeometry(3.2, 2.2, bankZ), mats.granite, RIVER_X - RIVER_HALF - 0.4, 0.2, 0);
-  addMesh(group, new THREE.BoxGeometry(3.2, 2.2, bankZ), mats.granite, RIVER_X + RIVER_HALF + 0.4, 0.2, 0);
+  const bankMat = mats.granite.clone();
+  if (bankMat.map) {
+    bankMat.map = bankMat.map.clone();
+    bankMat.map.repeat.set(2, 48);
+    bankMat.map.needsUpdate = true;
+  }
+  if (bankMat.normalMap) {
+    bankMat.normalMap = bankMat.normalMap.clone();
+    bankMat.normalMap.repeat.set(2, 48);
+    bankMat.normalMap.needsUpdate = true;
+  }
+  addMesh(group, new THREE.BoxGeometry(3.2, 2.2, bankZ), bankMat, RIVER_X - RIVER_HALF - 0.4, 0.2, 0);
+  addMesh(group, new THREE.BoxGeometry(3.2, 2.2, bankZ), bankMat, RIVER_X + RIVER_HALF + 0.4, 0.2, 0);
   addMesh(group, new THREE.BoxGeometry(2.4, 0.12, bankZ), mats.sidewalk, RIVER_X - RIVER_HALF - 3.2, 0.12, 0, false, true);
   addMesh(group, new THREE.BoxGeometry(2.4, 0.12, bankZ), mats.sidewalk, RIVER_X + RIVER_HALF + 3.2, 0.12, 0, false, true);
 
@@ -216,9 +227,8 @@ function buildStoneBridge(
   addMesh(group, new THREE.BoxGeometry(50, 1.3, 1.1), mats.limestone, RIVER_X, BRIDGE_DECK + 0.7, z - 8.3);
   addMesh(group, new THREE.BoxGeometry(50, 1.3, 1.1), mats.limestone, RIVER_X, BRIDGE_DECK + 0.7, z + 8.3);
   for (const ax of [46, 58, 70]) {
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.55, 8, 18, Math.PI), mats.limestone);
-    arch.rotation.y = Math.PI / 2;
-    arch.position.set(ax, 0.2, z);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.48, 8, 20, Math.PI), mats.limestone);
+    arch.position.set(ax, -1.45, z);
     group.add(arch);
   }
   colliders.push(boxAABB(RIVER_X, BRIDGE_DECK, z - 8.3, 50, 2.2, 1.1));
@@ -495,9 +505,9 @@ function buildStreetFurniture(
 
   const carMat = new THREE.MeshPhysicalMaterial({ color: 0x1a1c22, metalness: 0.7, roughness: 0.28, clearcoat: 0.8 });
   for (let i = 0; i < 12; i++) {
-    const x = -70 + i * 10;
-    if (Math.abs(x - RIVER_X) < 18) continue;
-    const z = i % 2 === 0 ? -6.4 : 6.4;
+    const x = -120 + i * 14;
+    if (Math.abs(x - RIVER_X) < 22 || Math.abs(x) < 24) continue;
+    const z = BROAD_STREET_Z + (i % 2 === 0 ? -6.4 : 6.4);
     const car = new THREE.Group();
     addMesh(car, new THREE.BoxGeometry(4.2, 0.7, 1.8), carMat, 0, 0.55, 0);
     addMesh(car, new THREE.BoxGeometry(2.2, 0.55, 1.7), mats.blackGlass, -0.2, 1.1, 0);
