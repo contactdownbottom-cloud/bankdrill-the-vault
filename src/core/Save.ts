@@ -38,8 +38,10 @@ export function defaultControls(): ControlSettings {
     lookSensitivity: 1,
     aimSensitivity: 0.72,
     invertY: false,
+    invertX: false,
     deadzone: 0.18,
     vibration: true,
+    vibrationIntensity: 1,
     keyboard: { ...DEFAULT_KEYBOARD },
     gamepad: { ...DEFAULT_GAMEPAD },
   };
@@ -91,6 +93,8 @@ export function loadSave(): SaveData {
       controls: {
         ...base.controls,
         ...parsed.controls,
+        invertX: parsed.controls?.invertX ?? base.controls.invertX,
+        vibrationIntensity: parsed.controls?.vibrationIntensity ?? base.controls.vibrationIntensity,
         keyboard: { ...base.controls.keyboard, ...parsed.controls?.keyboard },
         gamepad: { ...base.controls.gamepad, ...parsed.controls?.gamepad },
       },

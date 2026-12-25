@@ -15,7 +15,13 @@ import {
   type SaveData,
   type WeaponId,
 } from './core/types';
-import { FollowCamera } from './camera/FollowCamera';
+import {
+  BankdrillCameraSystem,
+  loadCameraSettings,
+  saveCameraSettings,
+  type BankdrillCameraSettings,
+  type CameraGameplayContext,
+} from './game/BankdrillCameraSystem';
 import { animateHumanoid, attachWeapon, createHumanoid, createWeaponMesh, setMask, type HumanoidRig } from './characters/Humanoid';
 import { EffectsPool } from './combat/Effects';
 import { MaterialLibrary } from './gfx/Materials';
@@ -96,7 +102,9 @@ export class Game {
   ambient: AmbientLife;
   effects: EffectsPool;
   vehicle: ArmoredVehicle;
-  cameras: FollowCamera[] = [];
+  cameras: BankdrillCameraSystem[] = [];
+  cameraSettings: BankdrillCameraSettings = loadCameraSettings();
+  cameraSettingsFromPause = false;
   post: PostFX[] = [];
   players: Actor[] = [];
   partner: Actor | null = null;
@@ -171,6 +179,8 @@ export class Game {
     this.playerLight = new THREE.PointLight(0xffe2b8, 16, 16, 2);
     this.scene.add(this.playerLight);
 
+    this.cameraSettings = loadCameraSettings();
+    this.syncControlsFromCamera();
     this.input = new InputManager(canvas, this.save.controls);
     this.audio = new AudioEngine(this.save.audio);
     this.ui = new UI(uiRoot, this.save, {
@@ -179,6 +189,9 @@ export class Game {
       onCoop: () => this.beginSelect('coop', false),
       onFreeRoam: () => this.startFreeRoam(),
       onSettings: () => this.openSettings(),
+      onCameraSettings: () => this.openCameraSettings(),
+      onCameraSettingsBack: () => this.closeCameraSettings(),
+      onCameraSettingsChange: (settings) => this.applyCameraSettings(settings, false),
       onSelectCharacter: (id) => {
         this.save.selectedCharacter = id;
         writeSave(this.save);
@@ -206,7 +219,11 @@ export class Game {
     this.mission01Manager = new Mission01Manager(this.scene, this.mats, this.world.colliders, this.audio);
     this.mission01 = new Mission01GameMode(this.createMission01Host(), this.mission01Manager);
 
-    this.cameras = [new FollowCamera(window.innerWidth / window.innerHeight), new FollowCamera(window.innerWidth / window.innerHeight)];
+    this.cameras = [
+      new BankdrillCameraSystem(window.innerWidth / window.innerHeight, this.cameraSettings),
+      new BankdrillCameraSystem(window.innerWidth / window.innerHeight, { ...this.cameraSettings }),
+    ];
+    for (const cam of this.cameras) cam.setSceneRoot(this.world.group);
     this.post = [
       new PostFX(this.renderer, this.scene, this.cameras[0].camera, window.innerWidth, window.innerHeight),
       new PostFX(this.renderer, this.scene, this.cameras[1].camera, window.innerWidth, window.innerHeight),
@@ -329,6 +346,8 @@ export class Game {
         this.clearCineGuards();
         this.screen = 'playing';
         this.ui.show('playing');
+        this.cameras[0].beginBlendFrom(this.mission01.cinematic.camera, 1.2);
+        this.cameras[1].beginBlendFrom(this.mission01.cinematic.camera, 1.2);
         this.input.requestLock();
       },
       showSuccess: (debrief) => {
@@ -409,8 +428,10 @@ export class Game {
     this.vehicle.speed = 0;
     this.vehicle.occupied = false;
     this.vehicle.sync();
-    this.cameras[0].yaw = 0;
-    this.cameras[1].yaw = 0;
+    this.cameras[0].resetForSpawn(0);
+    this.cameras[1].resetForSpawn(0);
+    this.cameras[0].applySettings(this.cameraSettings);
+    this.cameras[1].applySettings({ ...this.cameraSettings });
   }
 
   private makeActor(index: number, character: CharacterId, spawn: { x: number; y: number; z: number }): Actor {
@@ -505,10 +526,57 @@ export class Game {
 
   private openSettings(): void {
     this.audio.ui();
-    this.settingsFromPause = this.players.length > 0 && (this.screen === 'playing' || this.screen === 'paused' || this.settingsFromPause);
+    this.settingsFromPause = this.players.length > 0 && (this.screen === 'playing' || this.screen === 'paused' || this.screen === 'cameraSettings' || this.settingsFromPause);
     this.screen = 'settings';
     this.ui.show('settings');
+    this.ui.mountCameraSettings(this.cameraSettings);
     this.input.exitLock();
+  }
+
+  private openCameraSettings(): void {
+    this.audio.ui();
+    this.cameraSettingsFromPause = this.players.length > 0 && (this.screen === 'playing' || this.screen === 'paused' || this.screen === 'settings' || this.cameraSettingsFromPause);
+    this.screen = 'cameraSettings';
+    this.ui.show('camera-settings');
+    this.ui.mountCameraSettings(this.cameraSettings);
+    this.input.exitLock();
+  }
+
+  private closeCameraSettings(): void {
+    this.applyCameraSettings(this.ui.readCameraSettings() ?? this.cameraSettings, true);
+    if (this.cameraSettingsFromPause && this.players.length > 0) {
+      this.screen = 'paused';
+      this.ui.show('pause');
+      return;
+    }
+    if (this.settingsFromPause && this.players.length > 0) {
+      this.screen = 'paused';
+      this.ui.show('pause');
+      return;
+    }
+    this.screen = 'title';
+    this.ui.show('title');
+  }
+
+  private applyCameraSettings(settings: BankdrillCameraSettings, persist: boolean): void {
+    this.cameraSettings = settings;
+    for (let i = 0; i < this.cameras.length; i++) this.cameras[i].applySettings({ ...settings });
+    this.syncControlsFromCamera();
+    this.input.settings = this.save.controls;
+    if (persist) {
+      saveCameraSettings(settings);
+      writeSave(this.save);
+    }
+  }
+
+  private syncControlsFromCamera(): void {
+    this.save.controls.lookSensitivity = this.cameraSettings.sensitivity;
+    this.save.controls.aimSensitivity = this.cameraSettings.aimSensitivity;
+    this.save.controls.invertY = this.cameraSettings.invertY;
+    this.save.controls.invertX = this.cameraSettings.invertX;
+    this.save.controls.deadzone = this.cameraSettings.deadzone;
+    this.save.controls.vibration = this.cameraSettings.vibration;
+    this.save.controls.vibrationIntensity = this.cameraSettings.vibrationIntensity;
   }
 
   private closeSettings(): void {
@@ -523,6 +591,8 @@ export class Game {
 
   private applySettings(): void {
     this.ui.readSettings();
+    const cam = this.ui.readCameraSettings();
+    if (cam) this.applyCameraSettings(cam, true);
     this.input.settings = this.save.controls;
     this.audio.settings = this.save.audio;
     this.audio.applyVolumes();
@@ -624,10 +694,25 @@ export class Game {
     if (this.screen === 'playing' && this.mission01.phase !== 'failure') this.updatePlay(dt, elapsed);
     else if (this.mission01.inCinematic || this.mission01.phase === 'failure') {
       this.mission01.updateCinematic(Math.min(0.25, elapsed), window.innerWidth / window.innerHeight);
-    } else if (!(this.players.length > 0 && (this.screen === 'paused' || this.screen === 'settings'))) this.updateMenuCamera(dt);
+    } else if (this.players.length > 0 && (this.screen === 'paused' || this.screen === 'settings' || this.screen === 'cameraSettings')) {
+      this.previewCameras(dt);
+    } else this.updateMenuCamera(dt);
 
     this.render();
     this.input.endFrame();
+  }
+
+  private previewCameras(dt: number): void {
+    for (let i = 0; i < this.players.length; i++) {
+      const actor = this.players[i];
+      const cam = this.cameras[i];
+      if (!actor || !cam) continue;
+      this.updateActorCamera(actor, cam, {
+        moveX: 0, moveY: 0, lookX: 0, lookY: 0, sprint: false, jump: false, crouch: false, interact: false,
+        reload: false, aim: actor.aiming, fire: false, wheel: false, switchWeapon: false, melee: false, pause: false,
+        vehicle: false, shoulder: false, cameraMode: false, cinematicDrive: false, ability: false, weaponSlot: 0, scroll: 0,
+      }, dt, actor.aiming);
+    }
   }
 
   private updateMenuCamera(dt: number): void {
@@ -636,6 +721,7 @@ export class Game {
     const t = this.lastTime * 0.12;
     cam.position.set(Math.sin(t) * 28, 10, 18 + Math.cos(t) * 10);
     cam.lookAt(0, 8, -30);
+    cam.fov = 62;
     cam.aspect = window.innerWidth / window.innerHeight;
     cam.updateProjectionMatrix();
   }
@@ -669,6 +755,7 @@ export class Game {
       this.hitscan(origin, aim, 70, from.id === 'enforcer' ? 12 : 9, null);
       this.audio.gunshot(from.id === 'enforcer');
       this.effects.muzzle(origin);
+      this.cameras[0]?.addTrauma(0.06);
     });
     if (result.toast) this.ui.toast(result.toast);
     this.missionTimer = this.mission01Manager.countdown.remaining;
@@ -678,7 +765,7 @@ export class Game {
     }
   }
 
-  private updatePlayer(actor: Actor, input: PlayerInput, cam: FollowCamera, dt: number): void {
+  private updatePlayer(actor: Actor, input: PlayerInput, cam: BankdrillCameraSystem, dt: number): void {
     actor.animTime += dt;
     actor.hitFlash = Math.max(0, actor.hitFlash - dt);
     actor.ability = Math.min(1, actor.ability + dt * 0.08);
@@ -696,7 +783,7 @@ export class Game {
       actor.revive += dt * 0.08;
       this.tryRevive(actor, dt);
       this.syncActor(actor);
-      cam.update(dt, actor.pos, input.lookX, input.lookY, false, this.world.colliders, 1.2);
+      this.updateActorCamera(actor, cam, input, dt, false);
       return;
     }
 
@@ -705,11 +792,13 @@ export class Game {
       actor.anim = 'drive';
       actor.pos.copy(this.vehicle.position);
       actor.rig.root.visible = false;
-      cam.update(dt, this.vehicle.position, input.lookX, input.lookY, false, this.world.colliders, 1.8);
+      if (input.cameraMode || input.cinematicDrive) cam.toggleCinematicDriving();
+      this.updateActorCamera(actor, cam, input, dt, false);
       return;
     }
-    actor.rig.root.visible = true;
+    actor.rig.root.visible = cam.state.activeMode !== 'firstPerson';
 
+    if (input.cameraMode) cam.cycleMode();
     if (input.shoulder) cam.swapShoulder();
     if (input.wheel) {
       const pick = this.wheelPick(input);
@@ -775,7 +864,30 @@ export class Game {
     if (input.interact) this.tryInteract(actor);
 
     this.syncActor(actor);
-    cam.update(dt, actor.pos, input.lookX * (actor.aiming ? this.save.controls.aimSensitivity : 1), input.lookY, actor.aiming, this.world.colliders, height);
+    if (cam.state.activeMode === 'firstPerson') actor.rig.root.visible = false;
+    this.updateActorCamera(actor, cam, input, dt, actor.aiming);
+  }
+
+  private updateActorCamera(actor: Actor, cam: BankdrillCameraSystem, input: PlayerInput, dt: number, aiming: boolean): void {
+    const speed = Math.hypot(actor.vel.x, actor.vel.z);
+    const ctx: CameraGameplayContext = {
+      sprinting: actor.sprint,
+      walking: speed > 0.4 && speed < 5.4 && !actor.sprint,
+      running: speed >= 5.4 && !actor.sprint,
+      crouching: actor.crouch,
+      grounded: actor.grounded,
+      jumping: !actor.grounded && actor.vel.y > 0.4,
+      climbing: actor.anim === 'climb',
+      melee: actor.anim === 'melee',
+      combat: actor.anim === 'fire' || actor.anim === 'aim' || actor.anim === 'melee',
+      inVehicle: actor.inVehicle,
+      vehicleYaw: this.vehicle.yaw,
+      vehicleSpeed: this.vehicle.speed,
+      cinematic: false,
+      characterHeight: actor.crouch ? 1.2 : 1.75,
+    };
+    const target = actor.inVehicle ? this.vehicle.position : actor.pos;
+    cam.update(dt, target, input.lookX, input.lookY, aiming, this.world.colliders, ctx);
   }
 
   private wheelPick(input: PlayerInput): number {
@@ -806,7 +918,7 @@ export class Game {
     w.reserve -= take;
   }
 
-  private tryFire(actor: Actor, cam: FollowCamera): void {
+  private tryFire(actor: Actor, cam: BankdrillCameraSystem): void {
     const w = actor.weapons[actor.slot];
     const def = WEAPONS[w.id];
     if (w.cooldown > 0 || w.mag <= 0) {
@@ -824,6 +936,7 @@ export class Game {
     this.audio.gunshot(def.damage > 40 || def.pellets > 1);
     this.input.rumble(actor.index, 0.25, 0.5, 60);
     cam.addRecoil(def.recoil);
+    cam.addTrauma(0.08);
     const muzzle = actor.pos.clone().add(new THREE.Vector3(0, actor.crouch ? 1.1 : 1.45, 0));
     this.effects.muzzle(muzzle);
 
@@ -930,6 +1043,7 @@ export class Game {
     actor.health -= dmg;
     actor.hitFlash = 0.2;
     actor.anim = 'hit';
+    this.cameras[actor.index]?.addTrauma(0.28);
     this.input.rumble(actor.index, 0.6, 0.3, 120);
     if (actor.health <= 0) {
       actor.health = 0;
@@ -940,6 +1054,8 @@ export class Game {
 
   private melee(actor: Actor): void {
     actor.anim = 'melee';
+    this.cameras[actor.index]?.addTrauma(0.22);
+    this.input.rumble(actor.index, 0.45, 0.35, 90);
     for (const e of this.enemies) {
       if (!e.alive) continue;
       if (e.pos.distanceTo(actor.pos) < 2.1) {
@@ -1043,11 +1159,13 @@ export class Game {
       const exitZ = this.vehicle.position.z;
       actor.pos.set(exitX, groundHeight(exitX, exitZ, this.vehicle.position.y), exitZ);
       actor.rig.root.visible = true;
+      this.cameras[actor.index]?.beginBlendFrom(this.cameras[actor.index].camera, 0.55);
       return;
     }
     if (actor.pos.distanceTo(this.vehicle.position) < 3.4 && !this.vehicle.occupied) {
       actor.inVehicle = true;
       this.vehicle.occupied = true;
+      this.cameras[actor.index]?.beginBlendFrom(this.cameras[actor.index].camera, 0.55);
     }
   }
 
@@ -1055,7 +1173,11 @@ export class Game {
     if (!this.vehicle.occupied) return;
     const throttle = -input.moveY;
     const steer = input.moveX;
+    const prevSpeed = this.vehicle.speed;
     this.vehicle.update(dt, throttle, steer, input.crouch, this.world.colliders);
+    if (Math.abs(prevSpeed) - Math.abs(this.vehicle.speed) > 4.5) {
+      for (const cam of this.cameras) cam.addTrauma(0.35);
+    }
     this.audio.engine(Math.abs(this.vehicle.speed) / 20);
     if (this.mission?.vehiclePatrol && this.vehicle.position.distanceTo(new THREE.Vector3(PATROL_POINT.x, PATROL_POINT.y, PATROL_POINT.z)) < 12) {
       this.patrolDone = true;
@@ -1271,6 +1393,8 @@ export class Game {
       downed: p.downed,
       score: this.score,
       glyphs: this.input.glyphs(0),
+      cameraLabel: this.cameras[0]?.hudLabel() ?? 'Standard Third-Person · Right Shoulder',
+      cameraLabelP2: this.cameras[1]?.hudLabel() ?? '',
       coop: this.mode === 'coop',
       character: p.character,
       partnerCharacter: (this.players[1] ?? this.partner)?.character ?? (p.character === 'guardOne' ? 'guardTwo' : 'guardOne'),
@@ -1364,7 +1488,7 @@ export class Game {
           ? this.mission01.updateCinematic(0, w / h)
           : this.mission01.cinematic.camera
         : null;
-    const inGameView = this.players.length > 0 && (this.screen === 'playing' || this.screen === 'paused' || this.screen === 'settings');
+    const inGameView = this.players.length > 0 && (this.screen === 'playing' || this.screen === 'paused' || this.screen === 'settings' || this.screen === 'cameraSettings');
     if (inGameView && this.mode === 'coop' && this.players.length > 1) {
       this.renderer.setScissorTest(true);
       this.renderer.setViewport(0, 0, w / 2, h);

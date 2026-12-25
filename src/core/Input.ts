@@ -20,6 +20,8 @@ export interface PlayerInput {
   pause: boolean;
   vehicle: boolean;
   shoulder: boolean;
+  cameraMode: boolean;
+  cinematicDrive: boolean;
   ability: boolean;
   weaponSlot: number;
   scroll: number;
@@ -39,6 +41,9 @@ export interface ButtonGlyphs {
   sprint: string;
   vehicle: string;
   ability: string;
+  cameraMode: string;
+  shoulder: string;
+  cinematicDrive: string;
 }
 
 const XBOX_GLYPHS: ButtonGlyphs = {
@@ -50,11 +55,14 @@ const XBOX_GLYPHS: ButtonGlyphs = {
   fire: 'RT',
   wheel: 'LB',
   switchWeapon: 'Y',
-  melee: 'RS',
+  melee: 'D-Down',
   pause: 'Menu',
   sprint: 'LS',
   vehicle: 'X',
   ability: 'RB',
+  cameraMode: 'RS',
+  shoulder: 'D-Left',
+  cinematicDrive: 'RS',
 };
 
 const PS_GLYPHS: ButtonGlyphs = {
@@ -66,11 +74,14 @@ const PS_GLYPHS: ButtonGlyphs = {
   fire: 'R2',
   wheel: 'L1',
   switchWeapon: 'Triangle',
-  melee: 'R3',
+  melee: 'D-Down',
   pause: 'Options',
   sprint: 'L3',
   vehicle: 'Square',
   ability: 'R1',
+  cameraMode: 'R3',
+  shoulder: 'D-Left',
+  cinematicDrive: 'R3',
 };
 
 const KB_GLYPHS: ButtonGlyphs = {
@@ -82,11 +93,14 @@ const KB_GLYPHS: ButtonGlyphs = {
   fire: 'LMB',
   wheel: 'Q',
   switchWeapon: '1-5',
-  melee: 'V',
+  melee: 'B',
   pause: 'Esc',
   sprint: 'Shift',
   vehicle: 'F',
   ability: 'X',
+  cameraMode: 'V',
+  shoulder: 'Alt / Z',
+  cinematicDrive: 'T',
 };
 
 function emptyInput(): PlayerInput {
@@ -108,6 +122,8 @@ function emptyInput(): PlayerInput {
     pause: false,
     vehicle: false,
     shoulder: false,
+    cameraMode: false,
+    cinematicDrive: false,
     ability: false,
     weaponSlot: 0,
     scroll: 0,
@@ -134,6 +150,8 @@ export class InputManager {
   lastPadId = '';
   private prevButtons: boolean[][] = [[], []];
   private justPressed = new Set<string>();
+  private wheelHeldAt = [0, 0];
+  private wheelTapShoulder = [false, false];
   private canvas: HTMLCanvasElement;
 
   constructor(canvas: HTMLCanvasElement, settings: ControlSettings) {
@@ -216,10 +234,11 @@ export class InputManager {
     const pad = this.findPad(pads, playerIndex, true);
     const actuator = pad?.vibrationActuator;
     if (!actuator) return;
+    const intensity = this.settings.vibrationIntensity ?? 1;
     void actuator.playEffect('dual-rumble', {
       duration: ms,
-      strongMagnitude: Math.min(1, strong),
-      weakMagnitude: Math.min(1, weak),
+      strongMagnitude: Math.min(1, strong * intensity),
+      weakMagnitude: Math.min(1, weak * intensity),
     });
   }
 
@@ -247,7 +266,7 @@ export class InputManager {
     out.moveX = applyDeadzone(ax[0] ?? 0, dz);
     out.moveY = applyDeadzone(ax[1] ?? 0, dz);
     const lookScale = 2.4 * this.settings.lookSensitivity;
-    out.lookX = applyDeadzone(ax[2] ?? 0, dz) * lookScale;
+    out.lookX = applyDeadzone(ax[2] ?? 0, dz) * lookScale * (this.settings.invertX ? -1 : 1);
     out.lookY = applyDeadzone(ax[3] ?? 0, dz) * lookScale * (this.settings.invertY ? -1 : 1);
 
     const map = this.settings.gamepad;
@@ -266,8 +285,22 @@ export class InputManager {
     out.aim = (pad.buttons[map.aim]?.value ?? 0) > 0.2 || pressed(map.aim);
     out.fire = (pad.buttons[map.fire]?.value ?? 0) > 0.2 || pressed(map.fire);
     out.ability = just(map.ability);
-    out.shoulder = just(map.shoulder);
+    out.shoulder = just(map.shoulder) || just(8);
+    out.cameraMode = just(map.cameraMode ?? 11);
+    out.cinematicDrive = just(map.cameraMode ?? 11);
     out.vehicle = just(map.interact);
+
+    const wheelDown = pressed(map.wheel);
+    const wheelWas = Boolean(this.prevButtons[playerIndex][map.wheel]);
+    if (wheelDown && !wheelWas) this.wheelHeldAt[playerIndex] = performance.now();
+    if (!wheelDown && wheelWas) {
+      const held = performance.now() - this.wheelHeldAt[playerIndex];
+      if (held < 180 && Math.abs(out.moveX) + Math.abs(out.moveY) < 0.35) this.wheelTapShoulder[playerIndex] = true;
+    }
+    if (this.wheelTapShoulder[playerIndex]) {
+      out.shoulder = true;
+      this.wheelTapShoulder[playerIndex] = false;
+    }
 
     this.prevButtons[playerIndex] = pad.buttons.map((b) => b.pressed || b.value > 0.45);
   }
@@ -282,7 +315,7 @@ export class InputManager {
       out.moveY = axisY;
     }
     const sens = this.settings.lookSensitivity * 0.0022;
-    out.lookX += this.mouseDX * sens * 18;
+    out.lookX += this.mouseDX * sens * 18 * (this.settings.invertX ? -1 : 1);
     out.lookY += this.mouseDY * sens * 18 * (this.settings.invertY ? -1 : 1);
     out.sprint = out.sprint || down(k.sprint);
     out.jump = out.jump || this.justPressed.has('jump');
@@ -295,7 +328,9 @@ export class InputManager {
     out.melee = out.melee || this.justPressed.has('melee');
     out.pause = out.pause || this.justPressed.has('pause');
     out.vehicle = out.vehicle || this.justPressed.has('vehicle');
-    out.shoulder = out.shoulder || this.justPressed.has('shoulder');
+    out.shoulder = out.shoulder || this.justPressed.has('shoulder') || this.justPressed.has('shoulderAlt') || this.justPressed.has('shoulderAltRight');
+    out.cameraMode = out.cameraMode || this.justPressed.has('cameraMode');
+    out.cinematicDrive = out.cinematicDrive || this.justPressed.has('cinematicDrive');
     out.ability = out.ability || this.justPressed.has('ability');
     if (this.justPressed.has('weapon1')) out.weaponSlot = 1;
     if (this.justPressed.has('weapon2')) out.weaponSlot = 2;
@@ -321,6 +356,10 @@ export class InputManager {
     mark('pause', k.pause);
     mark('vehicle', k.vehicle);
     mark('shoulder', k.shoulder);
+    mark('shoulderAlt', k.shoulderAlt ?? 'AltLeft');
+    mark('shoulderAltRight', 'AltRight');
+    mark('cameraMode', k.cameraMode ?? 'KeyV');
+    mark('cinematicDrive', k.cinematicDrive ?? 'KeyT');
     mark('ability', k.ability);
     mark('weapon1', k.weapon1);
     mark('weapon2', k.weapon2);

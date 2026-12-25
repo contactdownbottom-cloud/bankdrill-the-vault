@@ -52,7 +52,8 @@ html, body, #game-root, #game-canvas {
 #screen-title .panel,
 #screen-character .panel,
 #screen-armory .panel,
-#screen-m1-select .panel {
+#screen-m1-select .panel,
+#screen-camera-settings .panel {
   width: min(1120px, 94vw);
 }
 .title-layout {
@@ -231,7 +232,8 @@ button.menu-btn:hover, button.menu-btn.active, .menu-btn:focus {
 .hud-tl { top: 0; left: 0; }
 .hud-tr { top: 0; right: 0; text-align: right; }
 #hud-p2 { bottom: 220px !important; top: auto !important; }
-.hud-bl { bottom: 0; left: 0; }
+.hud-bl { bottom: 0; left: 0; max-width: min(640px, 58vw); }
+#hud-controls { white-space: normal; line-height: 1.35; }
 .hud-br {
   bottom: 0;
   right: 0;
@@ -330,6 +332,38 @@ button.menu-btn:hover, button.menu-btn.active, .menu-btn:focus {
   background: rgba(0,0,0,0.4);
   padding: 4px 8px;
 }
+.camera-chip {
+  margin-top: 8px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--gold-bright);
+  background: rgba(0,0,0,0.45);
+  border: 1px solid var(--line);
+  padding: 4px 8px;
+}
+.hud-settings-btn {
+  margin-top: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  pointer-events: auto;
+}
+.camera-settings { margin-top: 0; }
+.camera-settings h3 { margin: 4px 0 6px; }
+.camera-settings .muted { margin: 0 0 8px; }
+.camera-grid { margin: 8px 0 10px; gap: 6px 14px; }
+#screen-camera-settings .panel { padding: 18px 24px; }
+.slider-row {
+  display: grid;
+  grid-template-columns: 1fr 72px;
+  gap: 10px;
+  align-items: center;
+}
+.slider-row span {
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-bright);
+  font-size: 13px;
+}
+.camera-binds { margin: 8px 0 14px; }
 .coop-split {
   position: absolute;
   top: 0;

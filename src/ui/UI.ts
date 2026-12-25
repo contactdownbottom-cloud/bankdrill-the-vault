@@ -11,6 +11,8 @@ import {
 } from '../core/types';
 import type { ButtonGlyphs } from '../core/Input';
 import { CHARACTER_ASSETS, characterPicture } from '../characters/assets';
+import { CameraSettingsMenu } from './CameraSettingsMenu';
+import { loadCameraSettings, type BankdrillCameraSettings } from '../game/BankdrillCameraSystem';
 
 export interface HudState {
   health: number;
@@ -33,6 +35,8 @@ export interface HudState {
   downed: boolean;
   score: number;
   glyphs: ButtonGlyphs;
+  cameraLabel: string;
+  cameraLabelP2: string;
   coop: boolean;
   character: CharacterId;
   partnerCharacter: CharacterId;
@@ -52,6 +56,9 @@ type UiHandler = {
   onCoop: () => void;
   onFreeRoam: () => void;
   onSettings: () => void;
+  onCameraSettings?: () => void;
+  onCameraSettingsBack?: () => void;
+  onCameraSettingsChange?: (settings: BankdrillCameraSettings) => void;
   onSelectCharacter: (id: CharacterId) => void;
   onStartMission: (id: number) => void;
   onResume: () => void;
@@ -75,6 +82,8 @@ export class UI {
   private screens: Record<string, HTMLElement> = {};
   private m1Character: CharacterId = 'guardOne';
   private m1Coop = false;
+  cameraMenu: CameraSettingsMenu | null = null;
+  private cameraSettings: BankdrillCameraSettings = loadCameraSettings();
 
   constructor(root: HTMLElement, save: SaveData, handlers: UiHandler) {
     this.root = root;
@@ -99,6 +108,7 @@ export class UI {
                 <button class="menu-btn" data-act="coop">Local 2-Player Co-op</button>
                 <button class="menu-btn" data-act="roam">Free Roam Headquarters</button>
                 <button class="menu-btn" data-act="settings">Settings</button>
+                <button class="menu-btn" data-act="camera-settings">Camera Settings</button>
               </div>
             </div>
             <div class="title-heroes">
@@ -154,7 +164,15 @@ export class UI {
           <div class="brand">Systems</div>
           <h2>Settings</h2>
           <div class="settings-grid" id="settings-grid"></div>
+          <div id="settings-camera-host"></div>
+          <button class="menu-btn" data-act="camera-settings">Open Camera Settings</button>
           <button class="menu-btn" data-act="settings-back">Save & Back</button>
+        </div>
+      </div>
+      <div class="screen hidden" id="screen-camera-settings">
+        <div class="panel">
+          <div id="camera-settings-host"></div>
+          <button class="menu-btn" data-act="camera-settings-back">Save & Back</button>
         </div>
       </div>
       <div class="screen hidden" id="screen-pause">
@@ -163,6 +181,7 @@ export class UI {
           <div class="menu-col">
             <button class="menu-btn" data-act="resume">Resume</button>
             <button class="menu-btn" data-act="settings">Settings</button>
+            <button class="menu-btn" data-act="camera-settings">Camera Settings</button>
             <button class="menu-btn" data-act="quit">Return to Title</button>
           </div>
         </div>
@@ -259,6 +278,8 @@ export class UI {
           <div class="fps" id="hud-fps">60 FPS</div>
           <div class="stat-label" id="hud-weather">Rain · Night</div>
           <div class="stat-value" id="hud-score">0</div>
+          <div class="camera-chip" id="hud-camera">Standard Third-Person · Right Shoulder</div>
+          <button class="menu-btn hud-settings-btn interactive" data-act="camera-settings" type="button">Camera</button>
         </div>
         <div class="hud-tc">
           <div class="objective">
@@ -296,6 +317,7 @@ export class UI {
           <div class="stat-label">Player 2</div>
           <div class="bar hp"><span id="hud-p2-hp"></span></div>
           <div class="stat-value" id="hud-p2-ammo">15 / 90</div>
+          <div class="camera-chip" id="hud-camera-p2">Standard Third-Person · Right Shoulder</div>
         </div>
         <div class="coop-split hidden" id="coop-split"></div>
         <div class="toast hidden" id="toast"></div>
@@ -303,7 +325,7 @@ export class UI {
     `;
 
     this.hud = this.root.querySelector('#hud')!;
-    for (const id of ['title', 'character', 'armory', 'briefing', 'settings', 'pause', 'complete', 'failed', 'm1-select']) {
+    for (const id of ['title', 'character', 'armory', 'briefing', 'settings', 'camera-settings', 'pause', 'complete', 'failed', 'm1-select']) {
       this.screens[id] = this.root.querySelector(`#screen-${id}`)!;
     }
     this.m1Character = 'guardOne';
@@ -494,7 +516,11 @@ export class UI {
     const hit = this.root.querySelector('#hitmarker') as HTMLElement;
     hit.classList.toggle('show', state.hit);
     (this.root.querySelector('#hud-controls') as HTMLElement).textContent =
-      `${state.glyphs.aim} Aim  ${state.glyphs.fire} Fire  ${state.glyphs.interact} Interact  ${state.glyphs.jump} Jump  ${state.glyphs.crouch} Crouch  ${state.glyphs.wheel} Wheel`;
+      `${state.glyphs.aim} Aim  ${state.glyphs.fire} Fire  ${state.glyphs.interact} Interact  ${state.glyphs.jump} Jump  ${state.glyphs.crouch} Crouch  ${state.glyphs.wheel} Wheel  ${state.glyphs.cameraMode} Cam  ${state.glyphs.shoulder} Shoulder  ${state.glyphs.melee} Melee`;
+    const camChip = this.root.querySelector('#hud-camera');
+    if (camChip) camChip.textContent = state.cameraLabel;
+    const camChipP2 = this.root.querySelector('#hud-camera-p2');
+    if (camChipP2) camChipP2.textContent = state.cameraLabelP2;
     const p2 = this.root.querySelector('#hud-p2') as HTMLElement;
     const split = this.root.querySelector('#coop-split') as HTMLElement;
     p2.classList.toggle('hidden', !state.coop);
@@ -540,6 +566,33 @@ export class UI {
     this.buildMissions();
     this.buildArmory();
     this.buildSettings();
+    this.mountCameraSettings(this.cameraSettings);
+  }
+
+  mountCameraSettings(settings: BankdrillCameraSettings): void {
+    this.cameraSettings = settings;
+    const dedicated = this.root.querySelector('#camera-settings-host') as HTMLElement | null;
+    const embedded = this.root.querySelector('#settings-camera-host') as HTMLElement | null;
+    const host = dedicated ?? embedded;
+    if (!host) return;
+    this.cameraMenu = new CameraSettingsMenu(settings, {
+      onChange: (next) => {
+        this.cameraSettings = next;
+        this.handlers.onCameraSettingsChange?.(next);
+      },
+      onReset: (next) => {
+        this.cameraSettings = next;
+        this.handlers.onCameraSettingsChange?.(next);
+      },
+    });
+    this.cameraMenu.mount(host);
+    if (dedicated && embedded && host !== embedded) {
+      embedded.innerHTML = '<p class="muted">Camera controls live in Camera Settings. Open that panel for live sliders, shoulder preference, and BANKDRILL defaults.</p>';
+    }
+  }
+
+  readCameraSettings(): BankdrillCameraSettings | null {
+    return this.cameraMenu?.persist() ?? this.cameraSettings;
   }
 
   private handle(act: string): void {
@@ -548,6 +601,11 @@ export class UI {
     if (act === 'coop') this.handlers.onCoop();
     if (act === 'roam') this.handlers.onFreeRoam();
     if (act === 'settings') this.handlers.onSettings();
+    if (act === 'camera-settings') this.handlers.onCameraSettings?.();
+    if (act === 'camera-settings-back') {
+      this.cameraMenu?.persist();
+      this.handlers.onCameraSettingsBack?.();
+    }
     if (act === 'to-armory') {
       this.buildArmory();
       this.show('armory');
@@ -559,6 +617,7 @@ export class UI {
     if (act === 'resume') this.handlers.onResume();
     if (act === 'quit') this.handlers.onQuitToTitle();
     if (act === 'settings-back') {
+      this.cameraMenu?.persist();
       this.handlers.onSaveSettings();
       this.handlers.onSettingsBack();
     }
@@ -669,6 +728,11 @@ export class UI {
     this.save.controls.deadzone = Number((grid.querySelector('#set-dead') as HTMLInputElement).value);
     this.save.controls.invertY = (grid.querySelector('#set-inv') as HTMLInputElement).checked;
     this.save.controls.vibration = (grid.querySelector('#set-vib') as HTMLInputElement).checked;
+    this.cameraSettings.sensitivity = this.save.controls.lookSensitivity;
+    this.cameraSettings.aimSensitivity = this.save.controls.aimSensitivity;
+    this.cameraSettings.deadzone = this.save.controls.deadzone;
+    this.cameraSettings.invertY = this.save.controls.invertY;
+    this.cameraSettings.vibration = this.save.controls.vibration;
     this.save.audio.master = Number((grid.querySelector('#set-master') as HTMLInputElement).value);
     this.save.audio.sfx = Number((grid.querySelector('#set-sfx') as HTMLInputElement).value);
     this.save.audio.music = Number((grid.querySelector('#set-music') as HTMLInputElement).value);

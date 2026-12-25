@@ -563,6 +563,7 @@ function buildParkingGarage(group: THREE.Group, mats: MaterialLibrary, colliders
   colliders.push(boxAABB(x - w / 2, 0, z, 0.5, 10.2, d));
   colliders.push(boxAABB(x + w / 2, 6.2, z - 6, 0.5, 4.2, 6));
   colliders.push(boxAABB(x + w / 2, 6.2, z + 6, 0.5, 4.2, 6));
+  colliders.push(boxAABB(x, 10.05, z, w, 0.28, d));
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.4), new THREE.MeshStandardMaterial({ map: signTexture('PARKING', 'DOWNTOWN GARAGE'), emissive: 0x223311, emissiveIntensity: 0.4 }));
   sign.position.set(x + w / 2 + 0.3, 4.4, z);
   sign.rotation.y = Math.PI / 2;

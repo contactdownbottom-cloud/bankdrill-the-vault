@@ -184,6 +184,10 @@ export class WorldBuilder {
     colliders.push(boxAABB(11, 0, -25.2, 14, 42, 2.2));
     colliders.push(boxAABB(0, 5.2, -25.2, 8.4, 36.8, 2.2));
     colliders.push(boxAABB(0, 0, -50.5, 8, 3.2, 1.4));
+    colliders.push(boxAABB(0, 5.35, -40, 32, 0.28, 28));
+    colliders.push(boxAABB(0, 11.35, -40, 30, 0.22, 24));
+    colliders.push(boxAABB(0, 17.35, -40, 30, 0.22, 24));
+    colliders.push(boxAABB(0, 23.35, -40, 30, 0.22, 24));
 
     interactables.push({ id: 'elev-lobby', kind: 'elevator', x: 13.2, y: 0, z: -48, radius: 2.2, label: 'Elevator — Lobby / Gym / Server / Executive / Roof / Vault', data: { floor: 0 } });
     interactables.push({ id: 'elev-gym', kind: 'elevator', x: 13.2, y: 6, z: -48, radius: 2.2, label: 'Elevator', data: { floor: 6 } });
@@ -268,6 +272,7 @@ export class WorldBuilder {
     colliders.push(boxAABB(20, -10, -58, 0.5, 6, 74));
     colliders.push(boxAABB(-13, -10, -48, 12, 6, 0.4));
     colliders.push(boxAABB(13, -10, -48, 12, 6, 0.4));
+    colliders.push(boxAABB(0, -4.12, -58, 40, 0.24, 74));
 
     interactables.push({ id: 'vault-door', kind: 'vault', x: 0, y: -10, z: -47, radius: 3.2, label: 'Open / Close Vault Door' });
     interactables.push({ id: 'node-1', kind: 'terminal', x: -12, y: 12, z: -40, radius: 2, label: 'Restore security node' });

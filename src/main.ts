@@ -9,6 +9,25 @@ if (!canvas || !ui) {
 
 const game = new Game(canvas, ui);
 (window as unknown as { bankdrill: Game }).bankdrill = game;
+(window as unknown as { bankdrillCamera: unknown }).bankdrillCamera = {
+  settings: () => game.cameraSettings,
+  p1: () => ({
+    mode: game.cameras[0]?.state.activeMode,
+    shoulder: game.cameras[0]?.state.shoulderSign,
+    yaw: game.cameras[0]?.yaw,
+    pitch: game.cameras[0]?.pitch,
+    fov: game.cameras[0]?.camera.fov,
+    label: game.cameras[0]?.hudLabel(),
+  }),
+  p2: () => ({
+    mode: game.cameras[1]?.state.activeMode,
+    shoulder: game.cameras[1]?.state.shoulderSign,
+    yaw: game.cameras[1]?.yaw,
+    pitch: game.cameras[1]?.pitch,
+    fov: game.cameras[1]?.camera.fov,
+    label: game.cameras[1]?.hudLabel(),
+  }),
+};
 (window as unknown as { bankdrillMission01: unknown }).bankdrillMission01 = {
   start: () => {
     game.ui.handlers.onStartMission(1);
