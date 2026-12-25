@@ -38,6 +38,7 @@ export class WeatherSystem {
       depthWrite: false,
     });
     this.rain = new THREE.Points(geo, mat);
+    this.rain.userData.kind = 'rain';
     scene.add(this.rain);
 
     this.fog = new THREE.FogExp2(0x9eb4c8, 0.0038);
@@ -50,13 +51,13 @@ export class WeatherSystem {
 
     this.sun = new THREE.DirectionalLight(0xfff1d2, 2.9);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(1024, 1024);
     this.sun.shadow.camera.near = 2;
-    this.sun.shadow.camera.far = 140;
-    this.sun.shadow.camera.left = -46;
-    this.sun.shadow.camera.right = 46;
-    this.sun.shadow.camera.top = 46;
-    this.sun.shadow.camera.bottom = -46;
+    this.sun.shadow.camera.far = 120;
+    this.sun.shadow.camera.left = -42;
+    this.sun.shadow.camera.right = 42;
+    this.sun.shadow.camera.top = 42;
+    this.sun.shadow.camera.bottom = -42;
     this.sun.shadow.bias = -0.00018;
     this.sun.shadow.normalBias = 0.035;
     scene.add(this.sun);
@@ -106,6 +107,15 @@ export class WeatherSystem {
     this.sun.shadow.mapSize.set(size, size);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
+  }
+
+  setShadowExtent(extent: number): void {
+    this.sun.shadow.camera.left = -extent;
+    this.sun.shadow.camera.right = extent;
+    this.sun.shadow.camera.top = extent;
+    this.sun.shadow.camera.bottom = -extent;
+    this.sun.shadow.camera.far = Math.max(96, extent * 2.6);
+    this.sun.shadow.camera.updateProjectionMatrix();
   }
 
   setWeather(kind: WeatherKind): void {

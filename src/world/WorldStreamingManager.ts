@@ -6,12 +6,15 @@ export interface StreamChunk {
   center: THREE.Vector3;
   radius: number;
   interior?: boolean;
+  underground?: boolean;
+  prop?: boolean;
 }
 
 export interface StreamingBudget {
   viewDistance: number;
   shadowDistance: number;
   maxVisibleChunks: number;
+  propDistance: number;
 }
 
 export interface StreamingStats {
@@ -22,9 +25,10 @@ export interface StreamingStats {
 }
 
 const DEFAULT_BUDGET: StreamingBudget = {
-  viewDistance: 168,
-  shadowDistance: 72,
-  maxVisibleChunks: 18,
+  viewDistance: 150,
+  shadowDistance: 48,
+  maxVisibleChunks: 28,
+  propDistance: 70,
 };
 
 export class WorldStreamingManager {
@@ -41,7 +45,16 @@ export class WorldStreamingManager {
     this.stats.totalChunks = this.chunks.length;
   }
 
-  registerNamed(root: THREE.Object3D, id: string, x: number, z: number, radius: number, interior = false): void {
+  registerNamed(
+    root: THREE.Object3D,
+    id: string,
+    x: number,
+    z: number,
+    radius: number,
+    interior = false,
+    underground = false,
+    prop = false,
+  ): void {
     const group = root.getObjectByName(id);
     if (!group) return;
     if (this.chunks.some((chunk) => chunk.id === id)) return;
@@ -51,7 +64,13 @@ export class WorldStreamingManager {
       center: new THREE.Vector3(x, 0, z),
       radius,
       interior,
+      underground,
+      prop,
     });
+  }
+
+  applyBudget(partial: Partial<StreamingBudget>): void {
+    this.budget = { ...this.budget, ...partial };
   }
 
   update(focus: THREE.Vector3, renderer?: THREE.WebGLRenderer): void {
@@ -63,19 +82,21 @@ export class WorldStreamingManager {
       .sort((a, b) => a.dist - b.dist);
 
     let visible = 0;
+    const underground = focus.y < -2.2;
     for (const entry of ranked) {
       const { chunk, dist } = entry;
-      const keep =
-        chunk.interior
-          ? dist < this.budget.viewDistance * 0.55 || Math.abs(focus.y) > 3
-          : dist < this.budget.viewDistance && visible < this.budget.maxVisibleChunks;
-      chunk.group.visible = keep || dist < 28;
+      let keep = false;
+      if (chunk.underground) {
+        keep = underground;
+      } else if (chunk.interior) {
+        keep = underground || dist < 36;
+      } else if (chunk.prop) {
+        keep = dist < this.budget.propDistance;
+      } else {
+        keep = dist < this.budget.viewDistance && visible < this.budget.maxVisibleChunks;
+      }
+      chunk.group.visible = keep || (!chunk.underground && !chunk.interior && dist < 28);
       if (chunk.group.visible) visible += 1;
-      chunk.group.traverse((obj) => {
-        if (obj instanceof THREE.PointLight) {
-          obj.visible = chunk.group.visible && dist < this.budget.shadowDistance + 28;
-        }
-      });
     }
     this.stats.activeChunks = visible;
     this.stats.totalChunks = this.chunks.length;

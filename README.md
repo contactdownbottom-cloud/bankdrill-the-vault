@@ -22,7 +22,7 @@ npm run preview
 
 ## Features
 
-- Three.js WebGL2 renderer with ACES Filmic tone mapping, PBR materials, soft shadows, bloom, and procedural canvas textures
+- Three.js WebGL2 renderer with ACES Filmic tone mapping, PBR materials, PCF shadows, and Performance / Balanced / High graphics presets
 - Rapier 3D collision for players, partner, enemies, and the armored SUV, with AABB fallback if Rapier cannot start
 - GLB/GLTF and FBX loader with procedural fallbacks, plus cached Mint CC0 `.glb` models under `public/assets/models/`
 - WebGPU capability probe; gameplay currently stays on WebGL 2 because the post stack is WebGL-only
@@ -43,7 +43,7 @@ npm run preview
 - Mission 01: The Headquarters Heist with a 9-step 3D cinematic, Guard One / Guard Two select, 5:00 countdown, four named intruders with official portraits, civilian evacuation, treasure recovery, security and vault objectives, and a ranked debrief that unlocks Mission 02
 - 10-mission vault defense campaign, AI partner, local split-screen co-op
 - Keyboard/mouse and Xbox / DualSense gamepad support with remapping and haptics
-- Procedural Web Audio, localStorage saves, graphics presets, live FPS counter
+- Procedural Web Audio, localStorage saves, Performance / Balanced / High graphics presets with adaptive resolution, live FPS counter
 - Phase 10 complete UI: main menu, character select, mission select, HUD vitals, inventory and upgrades, settings, campaign progress, and ranked results screens
 
 ## Controls

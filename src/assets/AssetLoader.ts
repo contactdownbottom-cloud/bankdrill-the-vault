@@ -55,7 +55,7 @@ export class AssetLoader {
     }
     group.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
-        obj.castShadow = true;
+        obj.castShadow = false;
         obj.receiveShadow = true;
       }
     });

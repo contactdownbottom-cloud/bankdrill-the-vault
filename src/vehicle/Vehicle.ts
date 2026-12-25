@@ -19,6 +19,7 @@ export class ArmoredVehicle {
   constructor(mats: MaterialLibrary, spawn: THREE.Vector3) {
     this.mats = mats;
     this.group = new THREE.Group();
+    this.group.userData.kind = 'vehicle';
     this.position.copy(spawn);
     this.build();
     this.sync();
@@ -41,6 +42,12 @@ export class ArmoredVehicle {
       if (obj instanceof THREE.Mesh && obj.userData.procedural) obj.visible = false;
     });
     body.name = 'authored-armored-suv';
+    body.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
     this.authoredBody = body;
     this.group.add(body);
     this.group.updateMatrixWorld(true);

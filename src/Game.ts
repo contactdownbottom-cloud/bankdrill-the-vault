@@ -40,6 +40,7 @@ import { PhysicsWorld } from './physics/PhysicsWorld';
 import { clampToMap, inGarage, inRiverChannel, inStorefront, nearBoundary, PATROL_POINT, RIVER_HALF, RIVER_X } from './world/layout';
 import { WorldStreamingManager } from './world/WorldStreamingManager';
 import { inVault } from './world/World';
+import { registerMintStreaming } from './world/MintWorld';
 import {
   applySceneExposure,
   buildImageBasedLighting,
@@ -47,6 +48,9 @@ import {
   updateCharacterLights,
   type LightingRig,
 } from './gfx/LightingRig';
+import { LightBudget } from './gfx/LightBudget';
+import { qualitySettings, normalizePreset } from './gfx/Quality';
+import { disablePropShadows, freezeStaticTree, mergeStaticMeshes } from './gfx/StaticScene';
 import { Minimap } from './ui/Minimap';
 import { Mission01GameMode, type Mission01Host } from './missions/mission01/Mission01GameMode';
 import { Mission01Manager } from './missions/mission01/Mission01Manager';
@@ -164,14 +168,27 @@ export class Game {
   vaultOpen = false;
   vaultAngle = 0;
   hitMarker = 0;
-  autoQuality = 0.55;
   envMap: THREE.Texture | null = null;
   pmrem: THREE.PMREMGenerator;
   lastTime = 0;
   lastFrame = performance.now();
   lighting!: LightingRig;
   streaming = new WorldStreamingManager();
+  lightBudget = new LightBudget();
   cineLight!: THREE.PointLight;
+  adaptiveScale = 1;
+  hudAccum = 0;
+  private focusScratch = new THREE.Vector3();
+  private moveForward = new THREE.Vector3();
+  private moveRight = new THREE.Vector3();
+  private moveWish = new THREE.Vector3();
+  private shotOrigin = new THREE.Vector3();
+  private shotDir = new THREE.Vector3();
+  private shotEnd = new THREE.Vector3();
+  private shotMuzzle = new THREE.Vector3();
+  private sphereCenter = new THREE.Vector3();
+  private sphereOc = new THREE.Vector3();
+  private shotPellet = new THREE.Vector3();
   settingsFromPause = false;
   armoryPreviewOpen = false;
   armoryPreviewAction: AnimState = 'idle';
@@ -197,7 +214,7 @@ export class Game {
     this.renderer.toneMappingExposure = 1.34;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
 
     this.tex = new TextureLibrary();
@@ -207,6 +224,12 @@ export class Game {
 
     const builder = new WorldBuilder(this.mats, this.tex);
     this.world = builder.build();
+    for (const name of ['proc-city-buildings', 'proc-street-furniture', 'proc-traffic-lights', 'proc-parked-cars', 'chunk-skyline', 'chunk-boundary', 'chunk-underground', 'chunk-interiors', 'chunk-vault', 'chunk-garage', 'chunk-landmarks', 'chunk-river', 'chunk-terrain']) {
+      const group = this.world.group.getObjectByName(name);
+      if (group) disablePropShadows(group);
+    }
+    mergeStaticMeshes(this.world.group);
+    freezeStaticTree(this.world.group);
     this.scene.add(this.world.group);
 
     this.weather = new WeatherSystem(this.scene, this.save.graphics.particleScale);
@@ -220,6 +243,8 @@ export class Game {
     this.lighting = createLightingRig(this.scene);
     this.cineLight = new THREE.PointLight(0xdde6f4, 10, 16, 2);
     this.cineLight.position.set(0, 3.2, -16);
+    this.cineLight.userData.lightRole = 'cine';
+    this.cineLight.userData.baseIntensity = 10;
     this.scene.add(this.cineLight);
 
     this.cameraSettings = loadCameraSettings();
@@ -250,6 +275,14 @@ export class Game {
       onResume: () => this.resume(),
       onQuitToTitle: () => this.toTitle(),
       onSaveSettings: () => this.applySettings(),
+      onQualityPreset: (preset) => {
+        this.save.graphics.preset = preset;
+        this.adaptiveScale = 1;
+        this.appliedQualityKey = '';
+        this.applyGraphics();
+        writeSave(this.save);
+        this.ui.toast(`Graphics: ${preset}`);
+      },
       onArmoryChange: () => writeSave(this.save),
       onArmoryPreview: (open) => this.setArmoryPreview(open),
       onPreviewAction: (action) => {
@@ -310,7 +343,13 @@ export class Game {
     } catch {
       this.mintDressing = { loaded: [], failed: ['dressMintWorld'], suvApplied: false, vaultDoorApplied: false };
     }
-    this.streaming.registerNamed(this.world.group, 'mint-world', 0, 0, 150);
+    registerMintStreaming((id, x, z, radius) => {
+      const prop = id.startsWith('mint-lamp') || id.startsWith('mint-hydrant') || id.startsWith('mint-bench') || id.startsWith('mint-cone') || id.startsWith('mint-barrier') || id.startsWith('mint-signal');
+      this.streaming.registerNamed(this.world.group, id, x, z, radius, false, false, prop);
+    }, this.world.group);
+    mergeStaticMeshes(this.world.group);
+    freezeStaticTree(this.world.group);
+    this.lightBudget.collect(this.scene);
   }
 
   private buildEnvironment(): void {
@@ -327,11 +366,13 @@ export class Game {
     this.streaming.registerNamed(root, 'proc-street-furniture', 0, 0, 150);
     this.streaming.registerNamed(root, 'chunk-garage', -70, 26, 28, true);
     this.streaming.registerNamed(root, 'chunk-boundary', 0, 0, 170);
-    this.streaming.registerNamed(root, 'chunk-skyline', 0, 0, 220);
-    this.streaming.registerNamed(root, 'chunk-underground', 10, -90, 50, true);
+    this.streaming.registerNamed(root, 'chunk-skyline', 0, 0, 140);
+    this.streaming.registerNamed(root, 'chunk-underground', 10, -90, 50, true, true);
+    this.streaming.registerNamed(root, 'chunk-vault', 0, -58, 42, true, true);
     this.streaming.registerNamed(root, 'chunk-interiors', -12, 16, 50, true);
     this.streaming.registerNamed(root, 'chunk-landmarks', 0, 0, 120);
     this.streaming.registerNamed(this.scene, 'chunk-ambient', 0, 0, 150);
+    this.lightBudget.collect(this.scene);
   }
 
   private beginSelect(mode: GameMode, reset: boolean): void {
@@ -795,35 +836,28 @@ export class Game {
   }
 
   private applyGraphics(): void {
-    const preset = this.save.graphics.preset;
-    let pixel = 1.5;
-    let shadows = true;
-    let bloom = true;
-    let shadowSize = 2048;
-    if (preset === 'ultra') {
-      pixel = Math.min(window.devicePixelRatio, 2);
-      shadowSize = 2048;
-    } else if (preset === 'high') {
-      pixel = Math.min(window.devicePixelRatio, 1.5);
-      shadowSize = 1024;
-    } else if (preset === 'medium') {
-      pixel = 1;
-      shadowSize = 512;
-      bloom = false;
-    } else {
-      pixel = this.autoQuality > 0.7 ? 1.5 : 1;
-      bloom = this.autoQuality > 0.5;
-      shadowSize = this.autoQuality > 0.7 ? 1024 : 512;
-      shadows = this.autoQuality > 0.45;
-    }
-    const key = `${preset}:${pixel}:${shadowSize}:${bloom}:${this.autoQuality.toFixed(2)}`;
+    const preset = normalizePreset(this.save.graphics.preset);
+    this.save.graphics.preset = preset;
+    const quality = qualitySettings(preset, window.devicePixelRatio || 1, this.adaptiveScale);
+    const key = `${quality.preset}:${quality.pixelRatio.toFixed(2)}:${quality.shadowMapSize}:${quality.bloom}:${this.adaptiveScale.toFixed(2)}`;
     if (key === this.appliedQualityKey) return;
     this.appliedQualityKey = key;
-    this.renderer.setPixelRatio(pixel);
-    this.renderer.shadowMap.enabled = shadows;
-    this.weather.setShadowSize(shadowSize);
-    this.weather.sun.castShadow = shadows;
-    for (const p of this.post) p.enabled = bloom;
+    this.renderer.setPixelRatio(quality.pixelRatio);
+    this.renderer.shadowMap.enabled = quality.shadows;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.weather.setShadowSize(quality.shadowMapSize);
+    this.weather.setShadowExtent(quality.shadowExtent);
+    this.weather.sun.castShadow = quality.shadows;
+    for (const p of this.post) p.enabled = quality.bloom;
+    this.lightBudget.maxActive = quality.maxPointLights;
+    this.streaming.applyBudget({
+      viewDistance: quality.buildingDistance,
+      propDistance: quality.propDistance,
+      shadowDistance: quality.shadowExtent,
+    });
+    this.save.graphics.pixelRatio = quality.pixelRatio;
+    this.save.graphics.shadowMapSize = quality.shadowMapSize;
+    this.save.graphics.bloom = quality.bloom;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   }
 
@@ -863,15 +897,19 @@ export class Game {
       this.fps = this.fpsFrames / this.fpsAccum;
       this.fpsAccum = 0;
       this.fpsFrames = 0;
-      if (this.save.graphics.preset === 'auto') {
-        const prev = this.autoQuality;
-        if (this.fps < 42) this.autoQuality = Math.max(0.35, this.autoQuality - 0.08);
-        if (this.fps > 56) this.autoQuality = Math.min(1, this.autoQuality + 0.04);
-        if (Math.abs(this.autoQuality - prev) > 0.05) this.applyGraphics();
+      const preset = normalizePreset(this.save.graphics.preset);
+      if (preset !== 'high') {
+        const prev = this.adaptiveScale;
+        if (this.fps < 42) this.adaptiveScale = Math.max(0.75, this.adaptiveScale - 0.08);
+        if (this.fps > 56) this.adaptiveScale = Math.min(1, this.adaptiveScale + 0.04);
+        if (Math.abs(this.adaptiveScale - prev) > 0.03) this.applyGraphics();
+      } else if (this.adaptiveScale !== 1) {
+        this.adaptiveScale = 1;
+        this.applyGraphics();
       }
     }
 
-    const focus = this.players[0]?.pos ?? new THREE.Vector3(0, 0, 0);
+    const focus = this.players[0]?.pos ?? this.focusScratch.set(0, 0, 0);
     this.weather.update(dt, focus, this.save.graphics.rain, () => this.audio.thunder());
     this.world.update(dt, now / 1000, this.weather.timeName() === 'Night');
     this.ambient.update(dt, this.players[0]?.pos, this.vehicle.occupied ? this.vehicle.position : undefined);
@@ -901,6 +939,7 @@ export class Game {
     );
     applySceneExposure(this.renderer, this.scene, this.weather.isNight(), indoors);
     this.cineLight.intensity = this.mission01.inCinematic ? 10 : 0;
+    this.lightBudget.update(streamFocus, this.mission01.inCinematic);
     this.updateArmoryPreview(dt);
     if (this.screen === 'playing') this.save.playTime += dt;
     if (this.screen === 'playing' && this.mission01.phase !== 'failure') this.updatePlay(dt, elapsed);
@@ -958,7 +997,11 @@ export class Game {
     this.updateVehicle(inputs[0], dt);
     if (this.mission01.inGameplay) this.updateMission01(elapsed);
     else this.updateMission(elapsed);
-    this.updateHud();
+    this.hudAccum += dt;
+    if (this.hudAccum >= 0.066) {
+      this.hudAccum = 0;
+      this.updateHud();
+    }
   }
 
   private updateMission01(dt: number): void {
@@ -1032,9 +1075,9 @@ export class Game {
 
     const speed = actor.sprint ? 8.4 : actor.crouch ? 2.4 : actor.aiming ? 3.2 : 5.1;
     const focusMul = actor.character === 'guardOne' && actor.abilityActive > 0 ? 1.15 : 1;
-    const forward = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
-    const right = new THREE.Vector3(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
-    const wish = new THREE.Vector3();
+    const forward = this.moveForward.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
+    const right = this.moveRight.set(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
+    const wish = this.moveWish.set(0, 0, 0);
     wish.addScaledVector(forward, -input.moveY);
     wish.addScaledVector(right, input.moveX);
     if (wish.lengthSq() > 1) wish.normalize();
@@ -1157,17 +1200,18 @@ export class Game {
     w.cooldown = 1 / def.fireRate;
     const spread = actor.aiming ? def.adsSpread : def.spread;
     const focus = actor.character === 'guardOne' && actor.abilityActive > 0 ? 0.45 : 1;
-    const origin = cam.camera.position.clone();
-    const dir = cam.aimDirection();
+    const origin = this.shotOrigin.copy(cam.camera.position);
+    const dir = this.shotDir.copy(cam.aimDirection());
     this.audio.gunshot(def.damage > 40 || def.pellets > 1);
     this.input.rumble(actor.index, 0.25, 0.5, 60);
     cam.addRecoil(def.recoil);
     cam.addTrauma(0.08);
-    const muzzle = actor.pos.clone().add(new THREE.Vector3(0, actor.crouch ? 1.1 : 1.45, 0));
+    const muzzle = this.shotMuzzle.copy(actor.pos);
+    muzzle.y += actor.crouch ? 1.1 : 1.45;
     this.effects.muzzle(muzzle);
 
     for (let p = 0; p < def.pellets; p++) {
-      const shot = dir.clone();
+      const shot = this.shotPellet.copy(dir);
       shot.x += (Math.random() - 0.5) * spread * focus;
       shot.y += (Math.random() - 0.5) * spread * focus;
       shot.z += (Math.random() - 0.5) * spread * focus;
@@ -1182,7 +1226,7 @@ export class Game {
     let hitActor: Actor | null = null;
     for (const e of this.enemies) {
       if (!e.alive) continue;
-      const t = this.raySphere(origin, dir, e.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), 0.55);
+      const t = this.raySphere(origin, dir, this.sphereCenter.copy(e.pos).setY(e.pos.y + 1.1), 0.55);
       if (t !== null && t < best) {
         best = t;
         hitEnemy = e;
@@ -1192,7 +1236,7 @@ export class Game {
     let hitIntruder: IntruderActor | null = null;
     if (this.mission01.inGameplay) {
       for (const intruder of this.mission01Manager.combatTargets()) {
-        const t = this.raySphere(origin, dir, intruder.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), 0.55);
+        const t = this.raySphere(origin, dir, this.sphereCenter.copy(intruder.pos).setY(intruder.pos.y + 1.1), 0.55);
         if (t !== null && t < best) {
           best = t;
           hitIntruder = intruder;
@@ -1204,7 +1248,7 @@ export class Game {
     const victims = [...this.players, ...(this.partner ? [this.partner] : [])];
     if (!source) {
       for (const a of victims) {
-        const t = this.raySphere(origin, dir, a.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), 0.5);
+        const t = this.raySphere(origin, dir, this.sphereCenter.copy(a.pos).setY(a.pos.y + 1.1), 0.5);
         if (t !== null && t < best) {
           best = t;
           hitActor = a;
@@ -1212,7 +1256,7 @@ export class Game {
         }
       }
     }
-    const end = origin.clone().addScaledVector(dir, best);
+    const end = this.shotEnd.copy(origin).addScaledVector(dir, best);
     this.effects.tracer(origin, end);
     if (hitIntruder) {
       const bonus = source?.character === 'guardTwo' && source.abilityActive > 0 ? 1.35 : 1;
@@ -1241,7 +1285,7 @@ export class Game {
   }
 
   private raySphere(origin: THREE.Vector3, dir: THREE.Vector3, center: THREE.Vector3, radius: number): number | null {
-    const oc = origin.clone().sub(center);
+    const oc = this.sphereOc.copy(origin).sub(center);
     const b = oc.dot(dir);
     const c = oc.dot(oc) - radius * radius;
     const disc = b * b - c;
@@ -1950,6 +1994,33 @@ export class Game {
       reload: false, aim: false, fire: false, wheel: false, switchWeapon: false, melee: false, pause: false,
       vehicle: false, shoulder: false, cameraMode: false, cinematicDrive: false, inventory: false, ability: false, weaponSlot: 0, scroll: 0,
     }, 0.016, false);
+  }
+
+  debugPerf(): Record<string, unknown> {
+    let point = 0;
+    let pointActive = 0;
+    let spot = 0;
+    let dir = 0;
+    this.scene.traverse((obj) => {
+      if (obj instanceof THREE.PointLight) {
+        point += 1;
+        if (obj.visible && obj.intensity > 0.01) pointActive += 1;
+      } else if (obj instanceof THREE.SpotLight) spot += 1;
+      else if (obj instanceof THREE.DirectionalLight) dir += 1;
+    });
+    return {
+      fps: this.fps,
+      frameMs: this.frameMs,
+      calls: this.renderer.info.render.calls,
+      triangles: this.renderer.info.render.triangles,
+      pixelRatio: this.renderer.getPixelRatio(),
+      shadowMapSize: this.weather.sun.shadow.mapSize.x,
+      shadowType: this.renderer.shadowMap.type,
+      postEnabled: this.post[0]?.enabled ?? false,
+      preset: this.save.graphics.preset,
+      lights: { point, pointActive, spot, dir, budget: this.lightBudget.activeCount },
+      streaming: { ...this.streaming.stats },
+    };
   }
 
   debugPose(): Record<string, unknown> {

@@ -182,8 +182,6 @@ export class BankdrillCameraSystem {
   private desired = new THREE.Vector3();
   private pivot = new THREE.Vector3();
   private boom = new THREE.Vector3();
-  private raycaster = new THREE.Raycaster();
-  private sceneRoot: THREE.Object3D | null = null;
   private wasGrounded = true;
   private vehicleYawLag = 0;
   private blendActive = false;
@@ -196,9 +194,11 @@ export class BankdrillCameraSystem {
   private tmp = new THREE.Vector3();
   private tmp2 = new THREE.Vector3();
   private offset = new THREE.Vector3();
+  private tmpQuat = new THREE.Quaternion();
+  private aimDir = new THREE.Vector3();
 
   constructor(aspect: number, settings?: BankdrillCameraSettings) {
-    this.camera = new THREE.PerspectiveCamera(90, aspect, 0.08, 500);
+    this.camera = new THREE.PerspectiveCamera(90, aspect, 0.08, 240);
     this.settings = sanitizeCameraSettings(settings ?? loadCameraSettings());
     this.state = {
       yaw: 0,
@@ -230,8 +230,8 @@ export class BankdrillCameraSystem {
     }
   }
 
-  setSceneRoot(root: THREE.Object3D | null): void {
-    this.sceneRoot = root;
+  setSceneRoot(_root: THREE.Object3D | null): void {
+    void _root;
   }
 
   resetForSpawn(yaw = 0): void {
@@ -397,9 +397,8 @@ export class BankdrillCameraSystem {
   }
 
   aimDirection(): THREE.Vector3 {
-    const dir = new THREE.Vector3();
-    this.camera.getWorldDirection(dir);
-    return dir;
+    this.camera.getWorldDirection(this.aimDir);
+    return this.aimDir;
   }
 
   private resolveMode(aiming: boolean, ctx: CameraGameplayContext): CameraModeId {
@@ -511,18 +510,6 @@ export class BankdrillCameraSystem {
       const aabbHit = raycastColliders(this.tmp, this.boom, boomLen + 0.25, colliders);
       if (aabbHit < hit) hit = aabbHit;
     }
-    if (this.sceneRoot) {
-      this.raycaster.set(this.pivot, this.boom);
-      this.raycaster.near = 0.05;
-      this.raycaster.far = boomLen + 0.25;
-      const meshes = this.raycaster.intersectObject(this.sceneRoot, true);
-      for (const m of meshes) {
-        if (!m.object.visible) continue;
-        if (m.distance < hit) hit = m.distance;
-        break;
-      }
-    }
-
     this.tmp.copy(this.desired);
     this.tmp2.set(0, 1, 0);
     const ceil = raycastColliders(this.tmp, this.tmp2, 1.4, colliders);
@@ -542,8 +529,8 @@ export class BankdrillCameraSystem {
     this.blendT += dt;
     const t = easeInOut(this.blendT / this.blendDuration);
     this.camera.position.lerpVectors(this.blendFromPos, this.camera.position, t);
-    const endQuat = this.camera.quaternion.clone();
-    this.camera.quaternion.copy(this.blendFromQuat).slerp(endQuat, t);
+    this.tmpQuat.copy(this.camera.quaternion);
+    this.camera.quaternion.copy(this.blendFromQuat).slerp(this.tmpQuat, t);
     this.camera.fov = THREE.MathUtils.lerp(this.blendFromFov, this.camera.fov, t);
     this.camera.updateProjectionMatrix();
     if (this.blendT >= this.blendDuration) this.blendActive = false;

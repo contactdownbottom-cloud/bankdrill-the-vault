@@ -34,6 +34,12 @@ import { renderMissionResult } from './ResultsScreen';
 import { loadCameraSettings, type BankdrillCameraSettings } from '../game/BankdrillCameraSystem';
 import { campaignProgress, characterRole, maxArmor, maxHealth, type MissionResult } from '../core/Progression';
 
+function normalizeUiPreset(preset: GraphicsPreset): GraphicsPreset {
+  if (preset === 'performance' || preset === 'medium') return 'performance';
+  if (preset === 'high' || preset === 'ultra') return 'high';
+  return 'balanced';
+}
+
 export interface HudState {
   health: number;
   maxHealth: number;
@@ -92,6 +98,7 @@ type UiHandler = {
   onResume: () => void;
   onQuitToTitle: () => void;
   onSaveSettings: () => void;
+  onQualityPreset?: (preset: GraphicsPreset) => void;
   onArmoryChange: () => void;
   onArmoryPreview?: (open: boolean) => void;
   onPreviewAction?: (action: AnimState) => void;
@@ -269,6 +276,9 @@ export class UI {
             <button class="menu-btn" data-act="resume">Resume</button>
             <button class="menu-btn" data-act="inventory">Inventory & Loadout</button>
             <button class="menu-btn" data-act="progress">Campaign Progress</button>
+            <button class="menu-btn" data-act="quality-performance">Graphics: Performance</button>
+            <button class="menu-btn" data-act="quality-balanced">Graphics: Balanced</button>
+            <button class="menu-btn" data-act="quality-high">Graphics: High</button>
             <button class="menu-btn" data-act="settings">Settings</button>
             <button class="menu-btn" data-act="camera-settings">Camera Settings</button>
             <button class="menu-btn" data-act="quit">Return to Title</button>
@@ -688,84 +698,124 @@ export class UI {
       .join('');
   }
 
+  private hudEls: Record<string, HTMLElement | null> | null = null;
+  private hudCache = '';
+
+  private hudEl(id: string): HTMLElement | null {
+    if (!this.hudEls) {
+      const ids = [
+        'hud-hp', 'hud-armor', 'hud-ability', 'hud-hp-num', 'hud-armor-num', 'hud-ability-num', 'hud-ability-name',
+        'hud-weapon', 'hud-ammo', 'hud-weapon-img', 'hud-mission', 'hud-objective', 'hud-timer', 'hud-fps',
+        'hud-backend', 'hud-perf', 'hud-weather', 'hud-score', 'hud-cash', 'hud-downed', 'hud-prompt',
+        'hud-prompt-text', 'hud-prompt-portrait', 'crosshair', 'hitmarker', 'hud-controls', 'hud-camera',
+        'hud-camera-p2', 'hud-p2', 'coop-split', 'hud-p2-hp', 'hud-p2-ammo', 'hud-badge-partner', 'hud-name',
+        'hud-partner-name', 'hud-partner-role',
+      ];
+      this.hudEls = {};
+      for (const key of ids) this.hudEls[key] = this.root.querySelector(`#${key}`);
+    }
+    return this.hudEls[id] ?? null;
+  }
+
   updateHud(state: HudState): void {
     const hpPct = state.maxHealth > 0 ? (state.health / state.maxHealth) * 100 : 0;
     const armorPct = state.maxArmor > 0 ? (state.armor / state.maxArmor) * 100 : 0;
-    (this.root.querySelector('#hud-hp') as HTMLElement).style.width = `${Math.max(0, hpPct)}%`;
-    (this.root.querySelector('#hud-armor') as HTMLElement).style.width = `${Math.max(0, armorPct)}%`;
-    (this.root.querySelector('#hud-ability') as HTMLElement).style.width = `${Math.max(0, state.ability)}%`;
-    (this.root.querySelector('#hud-hp-num') as HTMLElement).textContent = `${Math.max(0, Math.round(state.health))} / ${state.maxHealth}`;
-    (this.root.querySelector('#hud-armor-num') as HTMLElement).textContent = `${Math.max(0, Math.round(state.armor))} / ${state.maxArmor}`;
-    (this.root.querySelector('#hud-ability-num') as HTMLElement).textContent = `${Math.round(state.ability)}%`;
-    this.root.querySelector('#hud-hp')?.parentElement?.classList.toggle('low', hpPct < 30);
-    (this.root.querySelector('#hud-ability-name') as HTMLElement).textContent = state.abilityName;
-    (this.root.querySelector('#hud-weapon') as HTMLElement).textContent = state.weapon;
-    (this.root.querySelector('#hud-ammo') as HTMLElement).textContent = state.weapon === 'Unarmed' ? '—' : `${state.mag} / ${state.reserve}`;
-    const weaponImg = this.root.querySelector('#hud-weapon-img') as HTMLImageElement;
+    const stamp = `${state.health}|${state.armor}|${state.ability}|${state.weapon}|${state.mag}|${state.reserve}|${state.mission}|${state.objective}|${Math.floor(state.timer)}|${state.fps.toFixed(0)}|${state.prompt}|${state.hit}|${state.ads}|${state.score}|${state.cameraLabel}|${state.perf ?? ''}`;
+    if (stamp === this.hudCache) return;
+    this.hudCache = stamp;
+    const hp = this.hudEl('hud-hp');
+    const armor = this.hudEl('hud-armor');
+    const ability = this.hudEl('hud-ability');
+    if (hp) hp.style.width = `${Math.max(0, hpPct)}%`;
+    if (armor) armor.style.width = `${Math.max(0, armorPct)}%`;
+    if (ability) ability.style.width = `${Math.max(0, state.ability)}%`;
+    const hpNum = this.hudEl('hud-hp-num');
+    const armorNum = this.hudEl('hud-armor-num');
+    const abilityNum = this.hudEl('hud-ability-num');
+    if (hpNum) hpNum.textContent = `${Math.max(0, Math.round(state.health))} / ${state.maxHealth}`;
+    if (armorNum) armorNum.textContent = `${Math.max(0, Math.round(state.armor))} / ${state.maxArmor}`;
+    if (abilityNum) abilityNum.textContent = `${Math.round(state.ability)}%`;
+    hp?.parentElement?.classList.toggle('low', hpPct < 30);
+    const abilityName = this.hudEl('hud-ability-name');
+    if (abilityName) abilityName.textContent = state.abilityName;
+    const weapon = this.hudEl('hud-weapon');
+    const ammo = this.hudEl('hud-ammo');
+    if (weapon) weapon.textContent = state.weapon;
+    if (ammo) ammo.textContent = state.weapon === 'Unarmed' ? '—' : `${state.mag} / ${state.reserve}`;
+    const weaponImg = this.hudEl('hud-weapon-img') as HTMLImageElement | null;
     const weaponArt = state.weapon === 'Unarmed' ? undefined : WEAPON_ASSETS[state.weaponId];
-    weaponImg.classList.toggle('hidden', !weaponArt);
-    if (weaponArt) {
+    weaponImg?.classList.toggle('hidden', !weaponArt);
+    if (weaponImg && weaponArt && weaponImg.getAttribute('src') !== weaponArt.src) {
       weaponImg.src = weaponArt.src;
       weaponImg.alt = weaponArt.label;
     }
-    (this.root.querySelector('#hud-mission') as HTMLElement).textContent = state.mission;
-    (this.root.querySelector('#hud-objective') as HTMLElement).textContent = state.objective;
+    const mission = this.hudEl('hud-mission');
+    const objective = this.hudEl('hud-objective');
+    if (mission) mission.textContent = state.mission;
+    if (objective) objective.textContent = state.objective;
     const m = Math.floor(state.timer / 60);
     const s = Math.floor(state.timer % 60);
-    (this.root.querySelector('#hud-timer') as HTMLElement).textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-    (this.root.querySelector('#hud-fps') as HTMLElement).textContent = `${state.fps.toFixed(0)} FPS · ${state.frameMs.toFixed(1)} ms`;
-    const backend = this.root.querySelector('#hud-backend');
+    const timer = this.hudEl('hud-timer');
+    if (timer) timer.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    const fps = this.hudEl('hud-fps');
+    if (fps) fps.textContent = `${state.fps.toFixed(0)} FPS · ${state.frameMs.toFixed(1)} ms`;
+    const backend = this.hudEl('hud-backend');
     if (backend) backend.textContent = state.backend;
-    const perf = this.root.querySelector('#hud-perf') as HTMLElement | null;
+    const perf = this.hudEl('hud-perf');
     if (perf) {
       perf.textContent = state.perf ?? '';
       perf.classList.toggle('hidden', !state.perf);
     }
-    (this.root.querySelector('#hud-weather') as HTMLElement).textContent = `${state.weather} · ${state.timeName}`;
+    const weather = this.hudEl('hud-weather');
+    if (weather) weather.textContent = `${state.weather} · ${state.timeName}`;
     this.hud.classList.toggle('coop', state.coop);
-    (this.root.querySelector('#hud-score') as HTMLElement).textContent = String(state.score);
-    const cash = this.root.querySelector('#hud-cash');
+    const score = this.hudEl('hud-score');
+    if (score) score.textContent = String(state.score);
+    const cash = this.hudEl('hud-cash');
     if (cash) cash.textContent = `$${state.currency}`;
-    this.root.querySelector('#hud-downed')?.classList.toggle('hidden', !state.downed);
-    const prompt = this.root.querySelector('#hud-prompt') as HTMLElement;
-    const promptText = this.root.querySelector('#hud-prompt-text') as HTMLElement;
-    const promptPortrait = this.root.querySelector('#hud-prompt-portrait') as HTMLImageElement;
-    promptText.textContent = state.prompt;
-    prompt.classList.toggle('hidden', !state.prompt);
+    this.hudEl('hud-downed')?.classList.toggle('hidden', !state.downed);
+    const prompt = this.hudEl('hud-prompt');
+    const promptText = this.hudEl('hud-prompt-text');
+    const promptPortrait = this.hudEl('hud-prompt-portrait') as HTMLImageElement | null;
+    if (promptText) promptText.textContent = state.prompt;
+    prompt?.classList.toggle('hidden', !state.prompt);
     const rescueMatch = CIVILIAN_CAST.find((c) => state.prompt.includes(c.name));
-    promptPortrait.classList.toggle('hidden', !rescueMatch);
-    if (rescueMatch) {
+    promptPortrait?.classList.toggle('hidden', !rescueMatch);
+    if (promptPortrait && rescueMatch) {
       promptPortrait.src = rescueMatch.portrait;
       promptPortrait.alt = rescueMatch.name;
     }
-    const cross = this.root.querySelector('#crosshair') as HTMLElement;
-    cross.classList.toggle('ads', state.ads);
-    const hit = this.root.querySelector('#hitmarker') as HTMLElement;
-    hit.classList.toggle('show', state.hit);
-    (this.root.querySelector('#hud-controls') as HTMLElement).textContent =
-      `${state.glyphs.aim} Aim  ${state.glyphs.fire} Fire  ${state.glyphs.interact} Interact  ${state.glyphs.jump} Jump  ${state.glyphs.crouch} Crouch  ${state.glyphs.wheel} Wheel  ${state.glyphs.cameraMode} Cam  ${state.glyphs.shoulder} Shoulder  ${state.glyphs.melee} Melee  ${state.glyphs.inventory} Inventory`;
-    const camChip = this.root.querySelector('#hud-camera');
+    this.hudEl('crosshair')?.classList.toggle('ads', state.ads);
+    this.hudEl('hitmarker')?.classList.toggle('show', state.hit);
+    const controls = this.hudEl('hud-controls');
+    if (controls) {
+      controls.textContent =
+        `${state.glyphs.aim} Aim  ${state.glyphs.fire} Fire  ${state.glyphs.interact} Interact  ${state.glyphs.jump} Jump  ${state.glyphs.crouch} Crouch  ${state.glyphs.wheel} Wheel  ${state.glyphs.cameraMode} Cam  ${state.glyphs.shoulder} Shoulder  ${state.glyphs.melee} Melee  ${state.glyphs.inventory} Inventory`;
+    }
+    const camChip = this.hudEl('hud-camera');
     if (camChip) camChip.textContent = state.cameraLabel;
-    const camChipP2 = this.root.querySelector('#hud-camera-p2');
+    const camChipP2 = this.hudEl('hud-camera-p2');
     if (camChipP2) camChipP2.textContent = state.cameraLabelP2;
-    const p2 = this.root.querySelector('#hud-p2') as HTMLElement;
-    const split = this.root.querySelector('#coop-split') as HTMLElement;
-    p2.classList.toggle('hidden', !state.coop);
-    split.classList.toggle('hidden', !state.coop);
+    const p2 = this.hudEl('hud-p2');
+    const split = this.hudEl('coop-split');
+    p2?.classList.toggle('hidden', !state.coop);
+    split?.classList.toggle('hidden', !state.coop);
     if (state.coop && state.p2) {
       const p2Max = state.maxHealth;
-      (this.root.querySelector('#hud-p2-hp') as HTMLElement).style.width = `${Math.max(0, (state.p2.health / p2Max) * 100)}%`;
-      (this.root.querySelector('#hud-p2-ammo') as HTMLElement).textContent = `${state.p2.weapon}  ${state.p2.mag}/${state.p2.reserve}`;
+      const p2hp = this.hudEl('hud-p2-hp');
+      const p2ammo = this.hudEl('hud-p2-ammo');
+      if (p2hp) p2hp.style.width = `${Math.max(0, (state.p2.health / p2Max) * 100)}%`;
+      if (p2ammo) p2ammo.textContent = `${state.p2.weapon}  ${state.p2.mag}/${state.p2.reserve}`;
     }
     this.setHudPortrait('#hud-badge-p1', state.character);
-    const partnerBadge = this.root.querySelector('#hud-badge-partner') as HTMLElement | null;
+    const partnerBadge = this.hudEl('hud-badge-partner');
     partnerBadge?.classList.toggle('hidden', !state.partnerCharacter);
     if (state.partnerCharacter) this.setHudPortrait('#hud-badge-partner', state.partnerCharacter);
-    const name = this.root.querySelector('#hud-name');
+    const name = this.hudEl('hud-name');
     if (name) name.textContent = playableAsset(state.character).name;
-    const partnerName = this.root.querySelector('#hud-partner-name');
+    const partnerName = this.hudEl('hud-partner-name');
     if (partnerName) partnerName.textContent = state.partnerCharacter ? playableAsset(state.partnerCharacter).name : '';
-    const partnerRole = this.root.querySelector('#hud-partner-role');
+    const partnerRole = this.hudEl('hud-partner-role');
     if (partnerRole) partnerRole.textContent = state.coop ? 'Player 2' : 'AI Partner';
   }
 
@@ -887,6 +937,9 @@ export class UI {
     if (act === 'roam-start') this.handlers.onStartFreeRoam();
     if (act === 'roam-back') this.handlers.onQuitToTitle();
     if (act === 'settings') this.handlers.onSettings();
+    if (act === 'quality-performance') this.handlers.onQualityPreset?.('performance');
+    if (act === 'quality-balanced') this.handlers.onQualityPreset?.('balanced');
+    if (act === 'quality-high') this.handlers.onQualityPreset?.('high');
     if (act === 'camera-settings') this.handlers.onCameraSettings?.();
     if (act === 'camera-settings-back') {
       this.cameraMenu?.persist();
@@ -1113,7 +1166,7 @@ export class UI {
     grid.innerHTML = `
       <label>Graphics</label>
       <select id="set-preset">
-        ${(['ultra', 'high', 'medium', 'auto'] as GraphicsPreset[]).map((p) => `<option value="${p}" ${g.preset === p ? 'selected' : ''}>${p}</option>`).join('')}
+        ${(['performance', 'balanced', 'high'] as GraphicsPreset[]).map((p) => `<option value="${p}" ${normalizeUiPreset(g.preset) === p ? 'selected' : ''}>${p}</option>`).join('')}
       </select>
       <label>Look Sensitivity</label>
       <input id="set-look" type="range" min="0.3" max="2.2" step="0.05" value="${c.lookSensitivity}" />

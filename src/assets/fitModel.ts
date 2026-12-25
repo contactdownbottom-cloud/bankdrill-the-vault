@@ -22,7 +22,7 @@ export interface FittedModel {
 function enableShadows(root: THREE.Object3D): void {
   root.traverse((obj) => {
     if (obj instanceof THREE.Mesh) {
-      obj.castShadow = true;
+      obj.castShadow = false;
       obj.receiveShadow = true;
       obj.frustumCulled = true;
     }
