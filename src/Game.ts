@@ -26,6 +26,8 @@ import { ArmoredVehicle } from './vehicle/Vehicle';
 import { AmbientLife } from './world/Ambient';
 import { WeatherSystem } from './world/Weather';
 import { WorldBuilder, groundHeight, resolveCollisions, type WorldData } from './world/World';
+import { clampToMap, inRiverChannel, nearBoundary, PATROL_POINT, RIVER_HALF, RIVER_X } from './world/layout';
+import { Minimap } from './ui/Minimap';
 import { Mission01GameMode, type Mission01Host } from './missions/mission01/Mission01GameMode';
 import { Mission01Manager } from './missions/mission01/Mission01Manager';
 import type { Mission01Debrief } from './missions/mission01/types';
@@ -86,6 +88,7 @@ export class Game {
   input: InputManager;
   audio: AudioEngine;
   ui: UI;
+  minimap: Minimap;
   tex: TextureLibrary;
   mats: MaterialLibrary;
   world: WorldData;
@@ -198,6 +201,7 @@ export class Game {
       onRetryMission: () => this.mission01.retry(),
       onLaunchMission02: () => this.startMission(2),
     });
+    this.minimap = new Minimap(uiRoot);
 
     this.mission01Manager = new Mission01Manager(this.scene, this.mats, this.world.colliders, this.audio);
     this.mission01 = new Mission01GameMode(this.createMission01Host(), this.mission01Manager);
@@ -349,7 +353,7 @@ export class Game {
       },
       clearPlayers: () => this.clearActors(),
       setVehicleCinematic: (x, z, yaw) => {
-        this.vehicle.position.set(x, 0, z);
+        this.vehicle.position.set(x, groundHeight(x, z, 0), z);
         this.vehicle.yaw = yaw;
         this.vehicle.sync();
         this.placeCineGuards(x, z);
@@ -604,6 +608,7 @@ export class Game {
 
     const focus = this.players[0]?.pos ?? new THREE.Vector3(0, 0, 0);
     this.weather.update(dt, focus, this.save.graphics.rain, () => this.audio.thunder());
+    this.world.update(dt, now / 1000, this.weather.timeName() === 'Night');
     this.ambient.update(dt);
     this.effects.update(dt);
     this.audio.update(dt);
@@ -738,6 +743,7 @@ export class Game {
     actor.pos.addScaledVector(actor.vel, dt);
     const height = actor.crouch ? 1.2 : 1.75;
     resolveCollisions(actor.pos, 0.38, height, this.world.colliders);
+    this.containActor(actor.pos, 0.5);
     const gy = groundHeight(actor.pos.x, actor.pos.z, actor.pos.y);
     if (actor.pos.y <= gy) {
       actor.pos.y = gy;
@@ -1033,7 +1039,9 @@ export class Game {
     if (actor.inVehicle) {
       actor.inVehicle = false;
       this.vehicle.occupied = false;
-      actor.pos.set(this.vehicle.position.x + 2.2, 0, this.vehicle.position.z);
+      const exitX = this.vehicle.position.x + 2.2;
+      const exitZ = this.vehicle.position.z;
+      actor.pos.set(exitX, groundHeight(exitX, exitZ, this.vehicle.position.y), exitZ);
       actor.rig.root.visible = true;
       return;
     }
@@ -1049,7 +1057,7 @@ export class Game {
     const steer = input.moveX;
     this.vehicle.update(dt, throttle, steer, input.crouch, this.world.colliders);
     this.audio.engine(Math.abs(this.vehicle.speed) / 20);
-    if (this.mission?.vehiclePatrol && this.vehicle.position.distanceTo(new THREE.Vector3(0, 2.2, 104)) < 12) {
+    if (this.mission?.vehiclePatrol && this.vehicle.position.distanceTo(new THREE.Vector3(PATROL_POINT.x, PATROL_POINT.y, PATROL_POINT.z)) < 12) {
       this.patrolDone = true;
     }
   }
@@ -1082,6 +1090,7 @@ export class Game {
       } else partner.anim = 'aim';
       partner.pos.y = groundHeight(partner.pos.x, partner.pos.z, partner.pos.y);
       resolveCollisions(partner.pos, 0.38, 1.75, this.world.colliders);
+      this.containActor(partner.pos, 0.5);
       const enemy = this.nearestCombatant(partner.pos);
       if (enemy && partner.pos.distanceTo(enemy.pos) < 28) {
         partner.anim = 'fire';
@@ -1171,6 +1180,7 @@ export class Game {
       }
       e.pos.y = groundHeight(e.pos.x, e.pos.z, e.pos.y);
       resolveCollisions(e.pos, 0.4, 1.75, this.world.colliders);
+      this.containActor(e.pos, 0.5);
       e.fireCd -= dt;
       if (see && e.fireCd <= 0 && best < (e.kind === 'sniper' ? 60 : 28)) {
         e.fireCd = e.kind === 'sniper' ? 1.8 : e.kind === 'boss' ? 0.35 : 0.7;
@@ -1276,6 +1286,30 @@ export class Game {
     const name = this.ui.root.querySelector('#hud-name');
     if (name) name.textContent = p.character === 'guardOne' ? 'Guard One' : 'Guard Two';
     this.ui.updateMission01Hud(this.mission01.inGameplay ? this.mission01Manager.hud() : null);
+    const objectives = this.mission01.inGameplay
+      ? [
+          { x: 0, z: -40, label: 'HQ' },
+          { x: -12, z: -40, label: 'Security' },
+          { x: 0, z: -58, label: 'Vault' },
+          { x: 0, z: -16, label: 'Evac' },
+          ...this.mission01Manager.intruders.intruders
+            .filter((i) => i.alive)
+            .map((i) => ({ x: i.pos.x, z: i.pos.z, label: i.name })),
+        ]
+      : [];
+    this.minimap.draw(
+      { x: p.inVehicle ? this.vehicle.position.x : p.pos.x, z: p.inVehicle ? this.vehicle.position.z : p.pos.z, yaw: p.inVehicle ? this.vehicle.yaw : p.yaw },
+      p.pos.y,
+      objectives,
+      nearBoundary(p.pos.x, p.pos.z),
+    );
+  }
+
+  private containActor(pos: THREE.Vector3, radius: number): void {
+    clampToMap(pos, radius);
+    if (pos.y > -2 && pos.y < 3 && inRiverChannel(pos.x, pos.z)) {
+      pos.x = pos.x < RIVER_X ? RIVER_X - RIVER_HALF - 2.2 : RIVER_X + RIVER_HALF + 2.2;
+    }
   }
 
   private currentObjective(): string {

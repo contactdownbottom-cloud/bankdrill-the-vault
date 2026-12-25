@@ -46,6 +46,8 @@ export class MaterialLibrary {
   gold: THREE.MeshPhysicalMaterial;
   goldSteel: THREE.MeshPhysicalMaterial;
   brick: THREE.MeshPhysicalMaterial;
+  limestone: THREE.MeshPhysicalMaterial;
+  granite: THREE.MeshPhysicalMaterial;
   glass: THREE.MeshPhysicalMaterial;
   windows: THREE.MeshPhysicalMaterial;
   blackGlass: THREE.MeshPhysicalMaterial;
@@ -71,6 +73,8 @@ export class MaterialLibrary {
     this.gold = pbrMaterial(tex.gold, { roughness: 0.28, metalness: 1, envMapIntensity: 1.5, emissive: 0x3a2a08, emissiveIntensity: 0.15 });
     this.goldSteel = pbrMaterial(tex.goldSteel, { roughness: 0.32, metalness: 1 });
     this.brick = pbrMaterial(tex.brick, { roughness: 0.85, metalness: 0.04 });
+    this.limestone = pbrMaterial(tex.limestone, { roughness: 0.78, metalness: 0.06 });
+    this.granite = pbrMaterial(tex.granite, { roughness: 0.7, metalness: 0.12 });
     this.glass = new THREE.MeshPhysicalMaterial({
       color: 0x88aacc,
       metalness: 0.1,
@@ -122,5 +126,21 @@ export class MaterialLibrary {
     this.hqBlack = pbrMaterial(tex.steel, { color: 0x141418, roughness: 0.28, metalness: 0.85, envMapIntensity: 1.4, clearcoat: 0.4 });
     this.foliage = new THREE.MeshStandardMaterial({ color: 0x2f4a2c, roughness: 0.85, metalness: 0.02 });
     this.rubber = new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.9, metalness: 0.05 });
+    tex.onReady(() => this.refreshMaps(tex));
+  }
+
+  private refreshMaps(tex: TextureLibrary): void {
+    const apply = (mat: THREE.MeshPhysicalMaterial, maps: TextureLibrary['asphalt']) => {
+      mat.map = maps.map;
+      mat.normalMap = maps.normalMap;
+      mat.roughnessMap = maps.roughnessMap;
+      mat.needsUpdate = true;
+    };
+    apply(this.asphalt, tex.asphalt);
+    apply(this.brick, tex.brick);
+    apply(this.concrete, tex.concrete);
+    apply(this.sidewalk, tex.concrete);
+    apply(this.limestone, tex.limestone);
+    apply(this.granite, tex.granite);
   }
 }

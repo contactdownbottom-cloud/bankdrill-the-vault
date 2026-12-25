@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import type { MaterialLibrary } from '../gfx/Materials';
 import { createHumanoid, animateHumanoid, type HumanoidRig } from '../characters/Humanoid';
+import { EXCHANGE_X, RIVER_HALF, RIVER_X, STATE_STREET_X } from './layout';
+
+const STATE_LANE = STATE_STREET_X;
+const EXCHANGE_LANE = EXCHANGE_X;
 
 interface TrafficCar {
   mesh: THREE.Group;
@@ -41,7 +45,7 @@ export class AmbientLife {
         axis,
         dir: i % 4 < 2 ? 1 : -1,
         speed: 8 + (i % 5),
-        lane: axis === 'x' ? (i % 4 < 2 ? -3.4 : 3.4) : i % 4 < 2 ? -3.4 : 3.4,
+        lane: axis === 'x' ? (i % 4 < 2 ? -3.4 : 3.4) : i % 4 < 2 ? STATE_LANE : EXCHANGE_LANE,
       });
     }
     for (let i = 0; i < 10; i++) {
@@ -64,14 +68,17 @@ export class AmbientLife {
         car.mesh.position.x += car.dir * car.speed * dt;
         car.mesh.position.z = car.lane;
         car.mesh.rotation.y = car.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-        if (car.mesh.position.x > 130) car.mesh.position.x = -130;
-        if (car.mesh.position.x < -130) car.mesh.position.x = 130;
+        if (Math.abs(car.mesh.position.x - RIVER_X) < RIVER_HALF) {
+          car.mesh.position.x += car.dir * 8;
+        }
+        if (car.mesh.position.x > 140) car.mesh.position.x = -140;
+        if (car.mesh.position.x < -140) car.mesh.position.x = 140;
       } else {
         car.mesh.position.z += car.dir * car.speed * dt;
-        car.mesh.position.x = car.lane + 40;
+        car.mesh.position.x = car.lane + (car.dir > 0 ? -3.2 : 3.2);
         car.mesh.rotation.y = car.dir > 0 ? 0 : Math.PI;
-        if (car.mesh.position.z > 80) car.mesh.position.z = -80;
-        if (car.mesh.position.z < -80) car.mesh.position.z = 80;
+        if (car.mesh.position.z > 140) car.mesh.position.z = -140;
+        if (car.mesh.position.z < -140) car.mesh.position.z = 140;
       }
       car.mesh.position.y = 0;
     }
@@ -81,14 +88,15 @@ export class AmbientLife {
         w.rig.root.position.x += w.dir * w.speed * dt;
         w.rig.root.position.z = w.lane;
         w.rig.root.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-        if (w.rig.root.position.x > 120) w.rig.root.position.x = -120;
-        if (w.rig.root.position.x < -120) w.rig.root.position.x = 120;
+        if (Math.abs(w.rig.root.position.x - RIVER_X) < RIVER_HALF) w.rig.root.position.x += w.dir * 6;
+        if (w.rig.root.position.x > 136) w.rig.root.position.x = -136;
+        if (w.rig.root.position.x < -136) w.rig.root.position.x = 136;
       } else {
         w.rig.root.position.z += w.dir * w.speed * dt;
         w.rig.root.position.x = w.lane;
         w.rig.root.rotation.y = w.dir > 0 ? 0 : Math.PI;
-        if (w.rig.root.position.z > 70) w.rig.root.position.z = -70;
-        if (w.rig.root.position.z < -70) w.rig.root.position.z = 70;
+        if (w.rig.root.position.z > 136) w.rig.root.position.z = -136;
+        if (w.rig.root.position.z < -136) w.rig.root.position.z = 136;
       }
       w.rig.root.position.y = 0;
       animateHumanoid(w.rig, 'walk', w.t, w.speed, 0);

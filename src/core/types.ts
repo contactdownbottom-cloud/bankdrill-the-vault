@@ -382,8 +382,8 @@ export const MISSIONS: MissionDef[] = [
     briefing:
       'A cash convoy is crossing the Genesee. Intercept hostiles on the bridge, keep the route open, and stop the ambush.',
     objectives: ['Reach the Genesee Bridge', 'Defend the convoy route', 'Clear bridge hostiles'],
-    spawn: { x: 0, y: 0, z: 70 },
-    partnerSpawn: { x: 3, y: 0, z: 71 },
+    spawn: { x: 28, y: 0, z: 6 },
+    partnerSpawn: { x: 31, y: 0, z: 7 },
     timeLimit: 300,
     waves: 4,
     enemyBudget: 16,
@@ -392,7 +392,7 @@ export const MISSIONS: MissionDef[] = [
     vehiclePatrol: true,
     rescueCivilians: 0,
     recoverGold: 0,
-    defendPoint: { x: 0, y: 2.2, z: 104, radius: 16 },
+    defendPoint: { x: 58, y: 2.2, z: 0, radius: 16 },
   },
   {
     id: 6,

@@ -315,6 +315,40 @@ export function createCash(size = 256): PBRMaps {
   return pack(canvas, height, rough, metal, size, 1);
 }
 
+export function createLimestone(size = 512): PBRMaps {
+  const height = new Float32Array(size * size);
+  const rough = new Float32Array(size * size);
+  const metal = new Float32Array(size * size);
+  const albedo = rgbCanvas(size, (x, y) => {
+    const n = fbm(x / 18, y / 18, 5);
+    const block = (Math.floor(x / 64) + Math.floor(y / 28)) % 2 === 0 ? 8 : 0;
+    const i = y * size + x;
+    height[i] = n * 0.4;
+    rough[i] = 0.7 + n * 0.12;
+    metal[i] = 0.04;
+    const v = 168 + n * 22 + block;
+    return [v, v - 6, v - 18];
+  });
+  return pack(albedo, height, rough, metal, size, 5);
+}
+
+export function createGranite(size = 512): PBRMaps {
+  const height = new Float32Array(size * size);
+  const rough = new Float32Array(size * size);
+  const metal = new Float32Array(size * size);
+  const albedo = rgbCanvas(size, (x, y) => {
+    const n = fbm(x / 10, y / 10, 5);
+    const speck = hash(x, y);
+    const i = y * size + x;
+    height[i] = n * 0.5;
+    rough[i] = 0.55 + n * 0.15;
+    metal[i] = 0.1;
+    const v = 70 + n * 30 + speck * 18;
+    return [v, v + 2, v + 4];
+  });
+  return pack(albedo, height, rough, metal, size, 4);
+}
+
 export function createWindowAtlas(size = 512): PBRMaps {
   const height = new Float32Array(size * size);
   const rough = new Float32Array(size * size);
@@ -434,6 +468,8 @@ export class TextureLibrary {
   goldSteel: PBRMaps;
   gold: PBRMaps;
   brick: PBRMaps;
+  limestone: PBRMaps;
+  granite: PBRMaps;
   fabric: PBRMaps;
   leather: PBRMaps;
   skinLight: PBRMaps;
@@ -444,6 +480,7 @@ export class TextureLibrary {
   water: PBRMaps;
   sign: THREE.CanvasTexture;
   crown: THREE.CanvasTexture;
+  listeners: Array<() => void> = [];
 
   constructor() {
     this.asphalt = createAsphalt();
@@ -453,6 +490,8 @@ export class TextureLibrary {
     this.goldSteel = createSteel(512, true);
     this.gold = createGold();
     this.brick = createBrick();
+    this.limestone = createLimestone();
+    this.granite = createGranite();
     this.fabric = createFabric();
     this.leather = createLeather();
     this.skinLight = createSkin(256, [196, 150, 122]);
@@ -463,5 +502,83 @@ export class TextureLibrary {
     this.water = createWater();
     this.sign = createSignTexture();
     this.crown = createCrownTexture();
+    void this.applyCc0Maps();
+  }
+
+  onReady(cb: () => void): void {
+    this.listeners.push(cb);
+  }
+
+  private async applyCc0Maps(): Promise<void> {
+    const loader = new THREE.TextureLoader();
+    const load = (file: string, srgb: boolean, repeat: number) =>
+      new Promise<THREE.Texture>((resolve, reject) => {
+        loader.load(
+          `./assets/textures/${file}`,
+          (tex) => {
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(repeat, repeat);
+            tex.anisotropy = 8;
+            tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+            resolve(tex);
+          },
+          undefined,
+          reject,
+        );
+      });
+    try {
+      const [
+        asphaltDiff,
+        asphaltNor,
+        asphaltRough,
+        brickDiff,
+        brickNor,
+        brickRough,
+        concDiff,
+        concNor,
+        concRough,
+        limeDiff,
+        limeNor,
+        limeRough,
+        granDiff,
+        granNor,
+        granRough,
+      ] = await Promise.all([
+        load('asphalt_01_diff_1k.jpg', true, 18),
+        load('asphalt_01_nor_gl_1k.jpg', false, 18),
+        load('asphalt_01_rough_1k.jpg', false, 18),
+        load('red_brick_diff_1k.jpg', true, 6),
+        load('red_brick_nor_gl_1k.jpg', false, 6),
+        load('red_brick_rough_1k.jpg', false, 6),
+        load('concrete_pavement_diff_1k.jpg', true, 8),
+        load('concrete_pavement_nor_gl_1k.jpg', false, 8),
+        load('concrete_pavement_rough_1k.jpg', false, 8),
+        load('white_sandstone_bricks_diff_1k.jpg', true, 5),
+        load('white_sandstone_bricks_nor_gl_1k.jpg', false, 5),
+        load('white_sandstone_bricks_rough_1k.jpg', false, 5),
+        load('granite_wall_diff_1k.jpg', true, 4),
+        load('granite_wall_nor_gl_1k.jpg', false, 4),
+        load('granite_wall_rough_1k.jpg', false, 4),
+      ]);
+      this.asphalt.map = asphaltDiff as THREE.CanvasTexture;
+      this.asphalt.normalMap = asphaltNor as THREE.CanvasTexture;
+      this.asphalt.roughnessMap = asphaltRough as THREE.CanvasTexture;
+      this.brick.map = brickDiff as THREE.CanvasTexture;
+      this.brick.normalMap = brickNor as THREE.CanvasTexture;
+      this.brick.roughnessMap = brickRough as THREE.CanvasTexture;
+      this.concrete.map = concDiff as THREE.CanvasTexture;
+      this.concrete.normalMap = concNor as THREE.CanvasTexture;
+      this.concrete.roughnessMap = concRough as THREE.CanvasTexture;
+      this.limestone.map = limeDiff as THREE.CanvasTexture;
+      this.limestone.normalMap = limeNor as THREE.CanvasTexture;
+      this.limestone.roughnessMap = limeRough as THREE.CanvasTexture;
+      this.granite.map = granDiff as THREE.CanvasTexture;
+      this.granite.normalMap = granNor as THREE.CanvasTexture;
+      this.granite.roughnessMap = granRough as THREE.CanvasTexture;
+      for (const cb of this.listeners) cb();
+    } catch {
+      // Keep procedural maps if a CC0 file is unavailable.
+    }
   }
 }

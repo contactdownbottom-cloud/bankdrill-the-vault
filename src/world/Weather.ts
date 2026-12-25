@@ -23,9 +23,9 @@ export class WeatherSystem {
     this.rainCount = Math.floor(1800 * particleScale);
     this.rainPositions = new Float32Array(this.rainCount * 3);
     for (let i = 0; i < this.rainCount; i++) {
-      this.rainPositions[i * 3] = (Math.random() - 0.5) * 180;
+      this.rainPositions[i * 3] = (Math.random() - 0.5) * 280;
       this.rainPositions[i * 3 + 1] = Math.random() * 50;
-      this.rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 180;
+      this.rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 280;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.rainPositions, 3));
@@ -96,7 +96,7 @@ export class WeatherSystem {
         }
       `,
     });
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 20), this.skyMat);
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(520, 32, 20), this.skyMat);
     scene.add(this.sky);
   }
 
@@ -160,9 +160,9 @@ export class WeatherSystem {
         this.rainPositions[i * 3 + 1] -= speed * dt;
         this.rainPositions[i * 3] += dt * 4;
         if (this.rainPositions[i * 3 + 1] < 0) {
-          this.rainPositions[i * 3] = focus.x + (Math.random() - 0.5) * 160;
+          this.rainPositions[i * 3] = focus.x + (Math.random() - 0.5) * 220;
           this.rainPositions[i * 3 + 1] = 28 + Math.random() * 24;
-          this.rainPositions[i * 3 + 2] = focus.z + (Math.random() - 0.5) * 160;
+          this.rainPositions[i * 3 + 2] = focus.z + (Math.random() - 0.5) * 220;
         }
       }
       (this.rain.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;

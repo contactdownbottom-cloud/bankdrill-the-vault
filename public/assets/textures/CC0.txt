@@ -1,0 +1,12 @@
+These 1K PBR maps are from Poly Haven (https://polyhaven.com) and are licensed CC0 1.0 Universal.
+
+- asphalt_01 — Charlotte Baglioni / Dario Barresi
+- red_brick — Poly Haven
+- concrete_pavement — Poly Haven
+- granite_wall — Poly Haven
+- white_sandstone_bricks — Poly Haven (used as limestone)
+
+CC0: https://creativecommons.org/publicdomain/zero/1.0/
+Attribution is not required. Credit is given here for provenance.
+
+Kenney city kits were reviewed and not used: they are CC0 but low-poly, which conflicts with this game's photorealistic urban art direction.

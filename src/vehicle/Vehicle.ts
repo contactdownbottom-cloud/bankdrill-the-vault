@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { AABB } from '../core/types';
-import { resolveCollisions } from '../world/World';
+import { groundHeight, resolveCollisions } from '../world/World';
+import { clampToMap } from '../world/layout';
 import type { MaterialLibrary } from '../gfx/Materials';
 
 export class ArmoredVehicle {
@@ -78,8 +79,9 @@ export class ArmoredVehicle {
     this.yaw -= steer * dt * (0.9 + Math.abs(this.speed) * 0.04) * Math.sign(this.speed || 1);
     this.position.x += Math.sin(this.yaw) * this.speed * dt;
     this.position.z += Math.cos(this.yaw) * this.speed * dt;
-    this.position.y = 0;
+    clampToMap(this.position, 1.6);
     resolveCollisions(this.position, 1.5, 1.6, colliders);
+    this.position.y = groundHeight(this.position.x, this.position.z, this.position.y);
     this.sync();
   }
 
