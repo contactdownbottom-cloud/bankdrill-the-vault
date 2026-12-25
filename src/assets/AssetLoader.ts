@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MINT_MODEL_CATALOG } from './mintCatalog';
 
 export interface ModelRequest {
   id: string;
@@ -18,9 +19,10 @@ export interface ModelLoadResult {
 export const MODEL_CATALOG: ModelRequest[] = [
   { id: 'guardOne', urls: ['./assets/models/guard-one.glb', './assets/models/guard-one.fbx'] },
   { id: 'guardTwo', urls: ['./assets/models/guard-two.glb', './assets/models/guard-two.fbx'] },
-  { id: 'suv', urls: ['./assets/models/armored-suv.glb', './assets/models/armored-suv.fbx'] },
-  { id: 'hq', urls: ['./assets/models/bankdrill-hq.glb', './assets/models/bankdrill-hq.fbx'] },
-  { id: 'downtown', urls: ['./assets/models/downtown-rochester.glb'] },
+  { id: 'suv', urls: ['./assets/models/vehicles/armored-black-suv.glb', './assets/models/armored-suv.glb', './assets/models/armored-suv.fbx'] },
+  { id: 'hq', urls: ['./assets/models/downtown/neoclassical-bank-building.glb', './assets/models/bankdrill-hq.glb', './assets/models/bankdrill-hq.fbx'] },
+  { id: 'downtown', urls: ['./assets/models/downtown/modern-office-skyscraper.glb', './assets/models/downtown-rochester.glb'] },
+  ...MINT_MODEL_CATALOG,
 ];
 
 function formatOf(url: string): ModelLoadResult['format'] {
@@ -64,11 +66,11 @@ export class AssetLoader {
   async tryLoad(request: ModelRequest): Promise<{ result: ModelLoadResult; group: THREE.Group | null }> {
     let lastError = 'No authored model is present for this slot';
     for (const url of request.urls) {
-      if (!(await this.urlExists(url))) {
-        lastError = `Missing ${url}`;
-        continue;
-      }
       try {
+        if (!(await this.urlLooksLikeModel(url))) {
+          lastError = `Missing ${url}`;
+          continue;
+        }
         const group = await this.loadGroup(url);
         const result: ModelLoadResult = {
           id: request.id,
@@ -94,24 +96,32 @@ export class AssetLoader {
     };
   }
 
-  private async urlExists(url: string): Promise<boolean> {
+  private async urlLooksLikeModel(url: string): Promise<boolean> {
     try {
-      const res = await fetch(url, { method: 'GET' });
-      if (!res.ok) return false;
+      const res = await fetch(url, { method: 'GET', headers: { Range: 'bytes=0-15' } });
+      if (!res.ok && res.status !== 206) return false;
       const type = (res.headers.get('content-type') || '').toLowerCase();
       if (type.includes('text/html')) return false;
-      return true;
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength < 4) return false;
+      const bytes = new Uint8Array(buf);
+      const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+      if (magic === 'glTF') return true;
+      if (url.toLowerCase().endsWith('.fbx')) return bytes[0] !== 0x3c;
+      return !type.includes('text/html');
     } catch {
       return false;
     }
   }
 
   async preloadCatalog(catalog: ModelRequest[] = MODEL_CATALOG): Promise<ModelLoadResult[]> {
-    const loaded: ModelLoadResult[] = [];
-    for (const request of catalog) {
-      const { result } = await this.tryLoad(request);
-      loaded.push(result);
-    }
+    const seen = new Set<string>();
+    const unique = catalog.filter((request) => {
+      if (seen.has(request.id)) return false;
+      seen.add(request.id);
+      return true;
+    });
+    const loaded = await Promise.all(unique.map(async (request) => (await this.tryLoad(request)).result));
     this.results = loaded;
     return loaded;
   }

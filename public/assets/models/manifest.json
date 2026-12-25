@@ -1,0 +1,1164 @@
+{
+  "project": "BANKDRILL: THE VAULT",
+  "generatedAt": "2026-12-25T17:37:53.392Z",
+  "licensePolicy": {
+    "commercialUseOnly": true,
+    "nonCommercialExcluded": true,
+    "standaloneRedistributionNotice": "Do not redistribute downloaded raw asset files as standalone products; bundle only as integrated game assets in BANKDRILL: THE VAULT."
+  },
+  "summary": {
+    "totalEntries": 35,
+    "totalGlbModels": 26,
+    "totalPbrTextureSets": 9,
+    "totalBytes": 77300931,
+    "totalMB": 73.72
+  },
+  "assets": [
+    {
+      "category": "01-downtown-rochester",
+      "assetType": "3d-model-glb",
+      "id": "art-deco-skyscraper",
+      "name": "Art Deco Skyscraper",
+      "filename": "art-deco-skyscraper.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/01-downtown-rochester/art-deco-skyscraper.glb",
+      "bytes": 3064872,
+      "glbVersion": 2,
+      "triangles": 19358,
+      "dimensionsMeters": [
+        0.3596,
+        1.8973,
+        0.3164
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/art-deco-skyscraper",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/dfd0c5d6dc684b42bf181111962e4f791d7caebd12ac6ec6843167a7b465c888",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "01-downtown-rochester",
+      "assetType": "3d-model-glb",
+      "id": "bank-vault-door",
+      "name": "Bank Vault Door",
+      "filename": "bank-vault-door.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/01-downtown-rochester/bank-vault-door.glb",
+      "bytes": 1871600,
+      "glbVersion": 2,
+      "triangles": 19428,
+      "dimensionsMeters": [
+        1.8902,
+        1.8781,
+        1.0241
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/bank-vault-door",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/950e94d36344f6382731edcbad207062212035cc41f7cfa67cc245dfff1eadb1",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "01-downtown-rochester",
+      "assetType": "3d-model-glb",
+      "id": "concrete-parking-garage",
+      "name": "Parking Garage",
+      "filename": "concrete-parking-garage.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/01-downtown-rochester/concrete-parking-garage.glb",
+      "bytes": 1889840,
+      "glbVersion": 2,
+      "triangles": 18960,
+      "dimensionsMeters": [
+        1.9068,
+        0.8631,
+        1.1349
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/concrete-parking-garage",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/ef94b0faf68e7a6731f38661742dc35e799a0c094cc56aedbcc08c2c6f6abc6d",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "01-downtown-rochester",
+      "assetType": "3d-model-glb",
+      "id": "double-arm-street-lamp",
+      "name": "Double Arm Street Lamp",
+      "filename": "double-arm-street-lamp.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/01-downtown-rochester/double-arm-street-lamp.glb",
+      "bytes": 1402272,
+      "glbVersion": 2,
+      "triangles": 19954,
+      "dimensionsMeters": [
+        1.0551,
+        1.8954,
+        0.2099
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/double-arm-street-lamp",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/b6020ec5bb6423fbd2a24bb745bedcfca675434206800f81020baad36ed54184",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "01-downtown-rochester",
+      "assetType": "3d-model-glb",
+      "id": "downtown-storefront-row",
+      "name": "Downtown Storefront Row",
+      "filename": "downtown-storefront-row.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/01-downtown-rochester/downtown-storefront-row.glb",
+      "bytes": 2331128,
+      "glbVersion": 2,
+      "triangles": 19120,
+      "dimensionsMeters": [
+        1.9012,
+        0.9692,
+        1.8844
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/downtown-storefront-row",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/c50a50e3a3df5ddd1d2ea5a95c7147283b17b88644f43d9045376b93600f5e8f",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "01-downtown-rochester",
+      "assetType": "3d-model-glb",
+      "id": "flyover-bridge",
+      "name": "Flyover Bridge",
+      "filename": "flyover-bridge.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/01-downtown-rochester/flyover-bridge.glb",
+      "bytes": 1641916,
+      "glbVersion": 2,
+      "triangles": 19756,
+      "dimensionsMeters": [
+        1.9079,
+        0.2493,
+        1.7694
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/flyover-bridge",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/6621eee7f15ef11ca90b85183d684dc706ebd68758ed75821dc3cabaab234a81",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "01-downtown-rochester",
+      "assetType": "3d-model-glb",
+      "id": "glass-office-building",
+      "name": "Glass Office Building",
+      "filename": "glass-office-building.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/01-downtown-rochester/glass-office-building.glb",
+      "bytes": 2363808,
+      "glbVersion": 2,
+      "triangles": 18558,
+      "dimensionsMeters": [
+        1.2124,
+        1.9019,
+        1.1227
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/glass-office-building",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/b294bbcdb08936495831532c20e5e8ac2c2df669aba54d8dca862fe9159e0090",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "01-downtown-rochester",
+      "assetType": "3d-model-glb",
+      "id": "modern-office-skyscraper",
+      "name": "Modern Office Skyscraper",
+      "filename": "modern-office-skyscraper.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/01-downtown-rochester/modern-office-skyscraper.glb",
+      "bytes": 3288940,
+      "glbVersion": 2,
+      "triangles": 19700,
+      "dimensionsMeters": [
+        0.7564,
+        1.8975,
+        0.7661
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/modern-office-skyscraper",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/3813934feb63127fbfd85f8a1fa064a7411cea0307b5ded2b934db55f7f2dc6f",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "01-downtown-rochester",
+      "assetType": "3d-model-glb",
+      "id": "neoclassical-bank-building",
+      "name": "Bank Building",
+      "filename": "neoclassical-bank-building.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/01-downtown-rochester/neoclassical-bank-building.glb",
+      "bytes": 2255636,
+      "glbVersion": 2,
+      "triangles": 18748,
+      "dimensionsMeters": [
+        1.9329,
+        1.5924,
+        1.6509
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/neoclassical-bank-building",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/00a62da34f2850768b5352865ad1ca9960dc8b260e0c352ed9cc3218ef0b61a8",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "01-downtown-rochester",
+      "assetType": "3d-model-glb",
+      "id": "park-bench",
+      "name": "Park Bench",
+      "filename": "park-bench.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/01-downtown-rochester/park-bench.glb",
+      "bytes": 1857732,
+      "glbVersion": 2,
+      "triangles": 19578,
+      "dimensionsMeters": [
+        1.8983,
+        1.193,
+        0.928
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/park-bench",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/db6cd3212320e0353314eba727b5c4790ab1c3d92e00ccc735545bc4fb08f068",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "01-downtown-rochester",
+      "assetType": "3d-model-glb",
+      "id": "parking-boom-barrier-gate",
+      "name": "Parking Boom Barrier Gate",
+      "filename": "parking-boom-barrier-gate.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/01-downtown-rochester/parking-boom-barrier-gate.glb",
+      "bytes": 1587308,
+      "glbVersion": 2,
+      "triangles": 18928,
+      "dimensionsMeters": [
+        1.9057,
+        0.7575,
+        0.3939
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/parking-boom-barrier-gate",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/33080c630872503251e9f7d71416eef0c099f1568943928cfd1bda78443f37e6",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "01-downtown-rochester",
+      "assetType": "3d-model-glb",
+      "id": "red-fire-hydrant",
+      "name": "Fire Hydrant",
+      "filename": "red-fire-hydrant.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/01-downtown-rochester/red-fire-hydrant.glb",
+      "bytes": 2507116,
+      "glbVersion": 2,
+      "triangles": 19368,
+      "dimensionsMeters": [
+        1.2077,
+        1.8938,
+        0.9809
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/red-fire-hydrant",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/7c7b0f2647f055e59b4324bd599a8e9888d602ce231110942cea69c320cd277a",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "02-vehicles",
+      "assetType": "3d-model-glb",
+      "id": "armored-black-suv",
+      "name": "Armored Black SUV",
+      "filename": "armored-black-suv.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/02-vehicles/armored-black-suv.glb",
+      "bytes": 2117932,
+      "glbVersion": 2,
+      "triangles": 19086,
+      "dimensionsMeters": [
+        1.0796,
+        0.9366,
+        1.9002
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/armored-black-suv",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/62f8efed89461b538b2b5b2d9343de7fe55a382ecb182c8783883408e3fec59a",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "02-vehicles",
+      "assetType": "3d-model-glb",
+      "id": "armored-security-van",
+      "name": "Armored Security Van",
+      "filename": "armored-security-van.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/02-vehicles/armored-security-van.glb",
+      "bytes": 2739492,
+      "glbVersion": 2,
+      "triangles": 19306,
+      "dimensionsMeters": [
+        0.8929,
+        1.014,
+        1.9097
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/armored-security-van",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/7d93783403d53dda13e60567acf60b0746208279a5a0034decf51af086f1a7f2",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "02-vehicles",
+      "assetType": "3d-model-glb",
+      "id": "black-suv",
+      "name": "Black SUV",
+      "filename": "black-suv.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/02-vehicles/black-suv.glb",
+      "bytes": 1918232,
+      "glbVersion": 2,
+      "triangles": 19974,
+      "dimensionsMeters": [
+        0.8823,
+        0.8337,
+        1.8845
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/black-suv",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/888cbe2c9ab99868c0c5ee4f7e2a43b6dc75972c53bccf013422f2a2be323089",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "02-vehicles",
+      "assetType": "3d-model-glb",
+      "id": "concrete-road-barrier",
+      "name": "Concrete Road Barrier",
+      "filename": "concrete-road-barrier.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/02-vehicles/concrete-road-barrier.glb",
+      "bytes": 872532,
+      "glbVersion": 2,
+      "triangles": 19500,
+      "dimensionsMeters": [
+        1.5453,
+        0.831,
+        0.6387
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/concrete-road-barrier",
+      "downloadUrl": "https://mint.gg/examples/library-imports/concrete-road-barrier.glb",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "02-vehicles",
+      "assetType": "3d-model-glb",
+      "id": "orange-traffic-cone",
+      "name": "Orange Traffic Cone",
+      "filename": "orange-traffic-cone.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/02-vehicles/orange-traffic-cone.glb",
+      "bytes": 1135600,
+      "glbVersion": 2,
+      "triangles": 19368,
+      "dimensionsMeters": [
+        1.2714,
+        1.891,
+        1.2606
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/orange-traffic-cone",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/44ebc893f79f11ea2620a915764418283b125a30803eebd916c532026b84e07e",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "02-vehicles",
+      "assetType": "3d-model-glb",
+      "id": "police-suv",
+      "name": "Police SUV",
+      "filename": "police-suv.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/02-vehicles/police-suv.glb",
+      "bytes": 1602388,
+      "glbVersion": 2,
+      "triangles": 19160,
+      "dimensionsMeters": [
+        0.8745,
+        0.9097,
+        1.8988
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/police-suv",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/56ed1f02a1163fbc32d94519781278b0f849cd07d3903b3df4b88308ec1610c2",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "02-vehicles",
+      "assetType": "3d-model-glb",
+      "id": "swat-armored-truck",
+      "name": "Armored Truck",
+      "filename": "swat-armored-truck.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/02-vehicles/swat-armored-truck.glb",
+      "bytes": 2339844,
+      "glbVersion": 2,
+      "triangles": 19444,
+      "dimensionsMeters": [
+        1.1133,
+        1.0483,
+        1.905
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/swat-armored-truck",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/851058eeb3363ef9cc5883c82ea2a49f4caffcbac7a8bea0c8b4598f59dc0c51",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "02-vehicles",
+      "assetType": "3d-model-glb",
+      "id": "three-lamp-traffic-light",
+      "name": "Three Lamp Traffic Light",
+      "filename": "three-lamp-traffic-light.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/02-vehicles/three-lamp-traffic-light.glb",
+      "bytes": 1582472,
+      "glbVersion": 2,
+      "triangles": 19624,
+      "dimensionsMeters": [
+        0.5489,
+        1.9125,
+        0.5578
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/three-lamp-traffic-light",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/2dcada134240a1f62ace0fb69f7ab27b3aed9dde77cdc9d6d7a33939144a94f8",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "03-characters",
+      "assetType": "3d-model-glb",
+      "id": "businessman-with-briefcase",
+      "name": "Realistic Businessman",
+      "filename": "businessman-with-briefcase.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/03-characters/businessman-with-briefcase.glb",
+      "bytes": 1346120,
+      "glbVersion": 2,
+      "triangles": 19528,
+      "dimensionsMeters": [
+        0.7083,
+        1.8993,
+        0.8798
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/businessman-with-briefcase",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/47fa77d050afa551bccb7c00fc06a23b972c7d113a4417c2cf11e4d62a8fb4a9",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "03-characters",
+      "assetType": "3d-model-glb",
+      "id": "businesswoman-character",
+      "name": "Businesswoman Character",
+      "filename": "businesswoman-character.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/03-characters/businesswoman-character.glb",
+      "bytes": 1361328,
+      "glbVersion": 2,
+      "triangles": 19368,
+      "dimensionsMeters": [
+        0.612,
+        1.9032,
+        0.3932
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/businesswoman-character",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/d52d6615009fe29fe71967b71bbe933560bf6237cddb1cb72d70c677aff75ec0",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "03-characters",
+      "assetType": "3d-model-glb",
+      "id": "female-security-guard",
+      "name": "Female Security Guard",
+      "filename": "female-security-guard.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/03-characters/female-security-guard.glb",
+      "bytes": 1293156,
+      "glbVersion": 2,
+      "triangles": 19788,
+      "dimensionsMeters": [
+        0.618,
+        1.9049,
+        0.3975
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/female-security-guard",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/4042ec26f848587245aa179dcede111121003b8b59aa631f40737b044267cb0c",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "03-characters",
+      "assetType": "3d-model-glb",
+      "id": "security-guard-character",
+      "name": "Security Guard Character",
+      "filename": "security-guard-character.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/03-characters/security-guard-character.glb",
+      "bytes": 1207712,
+      "glbVersion": 2,
+      "triangles": 19076,
+      "dimensionsMeters": [
+        0.8896,
+        1.9096,
+        0.3774
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/security-guard-character",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/10730bb717d995d0bd083470745f954527fa23192d38e2669adb6c7629dd7b9e",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "03-characters",
+      "assetType": "3d-model-glb",
+      "id": "security-guard-in-white-shirt",
+      "name": "Security Guard in White Shirt",
+      "filename": "security-guard-in-white-shirt.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/03-characters/security-guard-in-white-shirt.glb",
+      "bytes": 1300736,
+      "glbVersion": 2,
+      "triangles": 19948,
+      "dimensionsMeters": [
+        0.8692,
+        1.9027,
+        0.3701
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/security-guard-in-white-shirt",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/8c080c91893f2f16b2f43d0ff8c5ee04c79bfec061f76e6a47f9015a291fbc69",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "03-characters",
+      "assetType": "3d-model-glb",
+      "id": "special-forces-soldier",
+      "name": "Special Forces Soldier",
+      "filename": "special-forces-soldier.glb",
+      "localPath": "/workspace/bankdrill-mint-assets/03-characters/special-forces-soldier.glb",
+      "bytes": 1833908,
+      "glbVersion": 2,
+      "triangles": 19148,
+      "dimensionsMeters": [
+        0.8023,
+        1.9077,
+        0.429
+      ],
+      "style": "realistic",
+      "sourcePlatform": "Mint CC0 Free 3D Models",
+      "sourcePageUrl": "https://mint.gg/free-3d-models/special-forces-soldier",
+      "downloadUrl": "https://cdn.mint.gg/owned-artifacts/a655edc950f1e715736ffbf5da59f19cee674db9dfa0450bee8d8267f20b8c91",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "04-textures-environment",
+      "assetType": "pbr-texture-set",
+      "id": "asphalt_02",
+      "name": "Asphalt 02",
+      "description": "Urban road asphalt PBR surface (1K)",
+      "filename": "asphalt_02/ (5 maps)",
+      "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/asphalt_02",
+      "bytes": 3167574,
+      "files": [
+        {
+          "mapType": "Diffuse",
+          "filename": "asphalt_02_diff_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/asphalt_02/asphalt_02_diff_1k.jpg",
+          "bytes": 731707
+        },
+        {
+          "mapType": "nor_gl",
+          "filename": "asphalt_02_nor_gl_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/asphalt_02/asphalt_02_nor_gl_1k.jpg",
+          "bytes": 1240122
+        },
+        {
+          "mapType": "Rough",
+          "filename": "asphalt_02_rough_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/asphalt_02/asphalt_02_rough_1k.jpg",
+          "bytes": 544032
+        },
+        {
+          "mapType": "arm",
+          "filename": "asphalt_02_arm_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/asphalt_02/asphalt_02_arm_1k.jpg",
+          "bytes": 296770
+        },
+        {
+          "mapType": "Displacement",
+          "filename": "asphalt_02_disp_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/asphalt_02/asphalt_02_disp_1k.jpg",
+          "bytes": 354943
+        }
+      ],
+      "sourcePlatform": "Poly Haven",
+      "sourcePageUrl": "https://polyhaven.com/a/asphalt_02",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "04-textures-environment",
+      "assetType": "pbr-texture-set",
+      "id": "Asphalt025C",
+      "name": "Weathered / Wet Urban Asphalt (Asphalt025C)",
+      "description": "Weathered & wet urban road asphalt PBR surface (1K)",
+      "filename": "Asphalt025C_1K-JPG/ (7 maps)",
+      "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Asphalt025C_1K-JPG",
+      "bytes": 7307068,
+      "files": [
+        {
+          "filename": "Asphalt025C.png",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Asphalt025C_1K-JPG/Asphalt025C.png",
+          "bytes": 322026
+        },
+        {
+          "filename": "Asphalt025C_1K-JPG_AmbientOcclusion.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Asphalt025C_1K-JPG/Asphalt025C_1K-JPG_AmbientOcclusion.jpg",
+          "bytes": 631015
+        },
+        {
+          "filename": "Asphalt025C_1K-JPG_Color.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Asphalt025C_1K-JPG/Asphalt025C_1K-JPG_Color.jpg",
+          "bytes": 1064676
+        },
+        {
+          "filename": "Asphalt025C_1K-JPG_Displacement.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Asphalt025C_1K-JPG/Asphalt025C_1K-JPG_Displacement.jpg",
+          "bytes": 655985
+        },
+        {
+          "filename": "Asphalt025C_1K-JPG_NormalDX.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Asphalt025C_1K-JPG/Asphalt025C_1K-JPG_NormalDX.jpg",
+          "bytes": 2018874
+        },
+        {
+          "filename": "Asphalt025C_1K-JPG_NormalGL.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Asphalt025C_1K-JPG/Asphalt025C_1K-JPG_NormalGL.jpg",
+          "bytes": 2019616
+        },
+        {
+          "filename": "Asphalt025C_1K-JPG_Roughness.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Asphalt025C_1K-JPG/Asphalt025C_1K-JPG_Roughness.jpg",
+          "bytes": 594876
+        }
+      ],
+      "sourcePlatform": "ambientCG",
+      "sourcePageUrl": "https://ambientcg.com/view?id=Asphalt025C",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "04-textures-environment",
+      "assetType": "pbr-texture-set",
+      "id": "checkered_pavement_tiles",
+      "name": "Checkered Pavement Tiles",
+      "description": "Downtown Rochester plaza & sidewalk tiles PBR surface (1K)",
+      "filename": "checkered_pavement_tiles/ (5 maps)",
+      "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/checkered_pavement_tiles",
+      "bytes": 2242643,
+      "files": [
+        {
+          "mapType": "Diffuse",
+          "filename": "checkered_pavement_tiles_diff_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/checkered_pavement_tiles/checkered_pavement_tiles_diff_1k.jpg",
+          "bytes": 631215
+        },
+        {
+          "mapType": "nor_gl",
+          "filename": "checkered_pavement_tiles_nor_gl_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/checkered_pavement_tiles/checkered_pavement_tiles_nor_gl_1k.jpg",
+          "bytes": 276757
+        },
+        {
+          "mapType": "Rough",
+          "filename": "checkered_pavement_tiles_rough_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/checkered_pavement_tiles/checkered_pavement_tiles_rough_1k.jpg",
+          "bytes": 506691
+        },
+        {
+          "mapType": "arm",
+          "filename": "checkered_pavement_tiles_arm_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/checkered_pavement_tiles/checkered_pavement_tiles_arm_1k.jpg",
+          "bytes": 543257
+        },
+        {
+          "mapType": "Displacement",
+          "filename": "checkered_pavement_tiles_disp_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/checkered_pavement_tiles/checkered_pavement_tiles_disp_1k.jpg",
+          "bytes": 284723
+        }
+      ],
+      "sourcePlatform": "Poly Haven",
+      "sourcePageUrl": "https://polyhaven.com/a/checkered_pavement_tiles",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "04-textures-environment",
+      "assetType": "pbr-texture-set",
+      "id": "concrete_floor_worn_001",
+      "name": "Concrete Floor Worn 001",
+      "description": "Worn concrete sidewalk & parking deck PBR surface (1K)",
+      "filename": "concrete_floor_worn_001/ (5 maps)",
+      "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/concrete_floor_worn_001",
+      "bytes": 714797,
+      "files": [
+        {
+          "mapType": "Diffuse",
+          "filename": "concrete_floor_worn_001_diff_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+          "bytes": 118806
+        },
+        {
+          "mapType": "nor_gl",
+          "filename": "concrete_floor_worn_001_nor_gl_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+          "bytes": 110906
+        },
+        {
+          "mapType": "Rough",
+          "filename": "concrete_floor_worn_001_rough_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/concrete_floor_worn_001/concrete_floor_worn_001_rough_1k.jpg",
+          "bytes": 181942
+        },
+        {
+          "mapType": "arm",
+          "filename": "concrete_floor_worn_001_arm_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+          "bytes": 152919
+        },
+        {
+          "mapType": "Displacement",
+          "filename": "concrete_floor_worn_001_disp_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/concrete_floor_worn_001/concrete_floor_worn_001_disp_1k.jpg",
+          "bytes": 150224
+        }
+      ],
+      "sourcePlatform": "Poly Haven",
+      "sourcePageUrl": "https://polyhaven.com/a/concrete_floor_worn_001",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "04-textures-environment",
+      "assetType": "pbr-texture-set",
+      "id": "concrete_wall_003",
+      "name": "Concrete Wall 003",
+      "description": "Architectural concrete wall PBR surface (1K)",
+      "filename": "concrete_wall_003/ (5 maps)",
+      "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/concrete_wall_003",
+      "bytes": 1011753,
+      "files": [
+        {
+          "mapType": "Diffuse",
+          "filename": "concrete_wall_003_diff_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/concrete_wall_003/concrete_wall_003_diff_1k.jpg",
+          "bytes": 264756
+        },
+        {
+          "mapType": "nor_gl",
+          "filename": "concrete_wall_003_nor_gl_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/concrete_wall_003/concrete_wall_003_nor_gl_1k.jpg",
+          "bytes": 228062
+        },
+        {
+          "mapType": "Rough",
+          "filename": "concrete_wall_003_rough_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/concrete_wall_003/concrete_wall_003_rough_1k.jpg",
+          "bytes": 258206
+        },
+        {
+          "mapType": "arm",
+          "filename": "concrete_wall_003_arm_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/concrete_wall_003/concrete_wall_003_arm_1k.jpg",
+          "bytes": 204702
+        },
+        {
+          "mapType": "Displacement",
+          "filename": "concrete_wall_003_disp_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/concrete_wall_003/concrete_wall_003_disp_1k.jpg",
+          "bytes": 56027
+        }
+      ],
+      "sourcePlatform": "Poly Haven",
+      "sourcePageUrl": "https://polyhaven.com/a/concrete_wall_003",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "04-textures-environment",
+      "assetType": "pbr-texture-set",
+      "id": "Facade021A",
+      "name": "Glass Office Building Facade (Facade021A)",
+      "description": "Reflective skyscraper glass curtain-wall PBR surface (1K)",
+      "filename": "Facade021A_1K-JPG/ (9 maps)",
+      "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Facade021A_1K-JPG",
+      "bytes": 4302948,
+      "files": [
+        {
+          "filename": "Facade021A.png",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Facade021A_1K-JPG/Facade021A.png",
+          "bytes": 348327
+        },
+        {
+          "filename": "Facade021A_1K-JPG_AmbientOcclusion.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Facade021A_1K-JPG/Facade021A_1K-JPG_AmbientOcclusion.jpg",
+          "bytes": 357670
+        },
+        {
+          "filename": "Facade021A_1K-JPG_Color.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Facade021A_1K-JPG/Facade021A_1K-JPG_Color.jpg",
+          "bytes": 977456
+        },
+        {
+          "filename": "Facade021A_1K-JPG_Displacement.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Facade021A_1K-JPG/Facade021A_1K-JPG_Displacement.jpg",
+          "bytes": 228187
+        },
+        {
+          "filename": "Facade021A_1K-JPG_Emission.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Facade021A_1K-JPG/Facade021A_1K-JPG_Emission.jpg",
+          "bytes": 5229
+        },
+        {
+          "filename": "Facade021A_1K-JPG_Metalness.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Facade021A_1K-JPG/Facade021A_1K-JPG_Metalness.jpg",
+          "bytes": 371445
+        },
+        {
+          "filename": "Facade021A_1K-JPG_NormalDX.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Facade021A_1K-JPG/Facade021A_1K-JPG_NormalDX.jpg",
+          "bytes": 752574
+        },
+        {
+          "filename": "Facade021A_1K-JPG_NormalGL.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Facade021A_1K-JPG/Facade021A_1K-JPG_NormalGL.jpg",
+          "bytes": 750063
+        },
+        {
+          "filename": "Facade021A_1K-JPG_Roughness.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Facade021A_1K-JPG/Facade021A_1K-JPG_Roughness.jpg",
+          "bytes": 511997
+        }
+      ],
+      "sourcePlatform": "ambientCG",
+      "sourcePageUrl": "https://ambientcg.com/view?id=Facade021A",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "04-textures-environment",
+      "assetType": "pbr-texture-set",
+      "id": "Ice003",
+      "name": "Reflective Water / Winter Ice Surface (Ice003)",
+      "description": "Water / winter ice weather PBR surface for Rochester NY (1K)",
+      "filename": "Ice003_1K-JPG/ (6 maps)",
+      "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Ice003_1K-JPG",
+      "bytes": 3930751,
+      "files": [
+        {
+          "filename": "Ice003.png",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Ice003_1K-JPG/Ice003.png",
+          "bytes": 250960
+        },
+        {
+          "filename": "Ice003_1K-JPG_Color.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Ice003_1K-JPG/Ice003_1K-JPG_Color.jpg",
+          "bytes": 974261
+        },
+        {
+          "filename": "Ice003_1K-JPG_Displacement.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Ice003_1K-JPG/Ice003_1K-JPG_Displacement.jpg",
+          "bytes": 430334
+        },
+        {
+          "filename": "Ice003_1K-JPG_NormalDX.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Ice003_1K-JPG/Ice003_1K-JPG_NormalDX.jpg",
+          "bytes": 907837
+        },
+        {
+          "filename": "Ice003_1K-JPG_NormalGL.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Ice003_1K-JPG/Ice003_1K-JPG_NormalGL.jpg",
+          "bytes": 905442
+        },
+        {
+          "filename": "Ice003_1K-JPG_Roughness.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/Ice003_1K-JPG/Ice003_1K-JPG_Roughness.jpg",
+          "bytes": 461917
+        }
+      ],
+      "sourcePlatform": "ambientCG",
+      "sourcePageUrl": "https://ambientcg.com/view?id=Ice003",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "04-textures-environment",
+      "assetType": "pbr-texture-set",
+      "id": "metal_plate",
+      "name": "Metal Plate",
+      "description": "Vault steel & armored metal plate PBR surface (1K)",
+      "filename": "metal_plate/ (5 maps)",
+      "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/metal_plate",
+      "bytes": 3619353,
+      "files": [
+        {
+          "mapType": "Diffuse",
+          "filename": "metal_plate_diff_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/metal_plate/metal_plate_diff_1k.jpg",
+          "bytes": 692234
+        },
+        {
+          "mapType": "nor_gl",
+          "filename": "metal_plate_nor_gl_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/metal_plate/metal_plate_nor_gl_1k.jpg",
+          "bytes": 770307
+        },
+        {
+          "mapType": "Rough",
+          "filename": "metal_plate_rough_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/metal_plate/metal_plate_rough_1k.jpg",
+          "bytes": 775206
+        },
+        {
+          "mapType": "arm",
+          "filename": "metal_plate_arm_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/metal_plate/metal_plate_arm_1k.jpg",
+          "bytes": 1004043
+        },
+        {
+          "mapType": "Displacement",
+          "filename": "metal_plate_disp_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/metal_plate/metal_plate_disp_1k.jpg",
+          "bytes": 377563
+        }
+      ],
+      "sourcePlatform": "Poly Haven",
+      "sourcePageUrl": "https://polyhaven.com/a/metal_plate",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    },
+    {
+      "category": "04-textures-environment",
+      "assetType": "pbr-texture-set",
+      "id": "red_brick_03",
+      "name": "Red Brick 03",
+      "description": "Historic downtown red brick facade PBR surface (1K)",
+      "filename": "red_brick_03/ (5 maps)",
+      "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/red_brick_03",
+      "bytes": 2290424,
+      "files": [
+        {
+          "mapType": "Diffuse",
+          "filename": "red_brick_03_diff_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/red_brick_03/red_brick_03_diff_1k.jpg",
+          "bytes": 694500
+        },
+        {
+          "mapType": "nor_gl",
+          "filename": "red_brick_03_nor_gl_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/red_brick_03/red_brick_03_nor_gl_1k.jpg",
+          "bytes": 955430
+        },
+        {
+          "mapType": "Rough",
+          "filename": "red_brick_03_rough_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/red_brick_03/red_brick_03_rough_1k.jpg",
+          "bytes": 286623
+        },
+        {
+          "mapType": "arm",
+          "filename": "red_brick_03_arm_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/red_brick_03/red_brick_03_arm_1k.jpg",
+          "bytes": 162734
+        },
+        {
+          "mapType": "Displacement",
+          "filename": "red_brick_03_disp_1k.jpg",
+          "localPath": "/workspace/bankdrill-mint-assets/04-textures-environment/red_brick_03/red_brick_03_disp_1k.jpg",
+          "bytes": 191137
+        }
+      ],
+      "sourcePlatform": "Poly Haven",
+      "sourcePageUrl": "https://polyhaven.com/a/red_brick_03",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "attributionText": "None required (CC0 1.0 Public Domain Dedication)",
+      "verified": true
+    }
+  ]
+}

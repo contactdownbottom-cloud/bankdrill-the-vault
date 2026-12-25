@@ -582,6 +582,8 @@ export function createCrownTexture(): THREE.CanvasTexture {
 
 export class TextureLibrary {
   asphalt: PBRMaps;
+  weatheredAsphalt: PBRMaps;
+  plaza: PBRMaps;
   marble: PBRMaps;
   concrete: PBRMaps;
   steel: PBRMaps;
@@ -611,6 +613,8 @@ export class TextureLibrary {
 
   constructor() {
     this.asphalt = createAsphalt();
+    this.weatheredAsphalt = createAsphalt(512, true);
+    this.plaza = createLimestone();
     this.marble = createMarble();
     this.concrete = createConcrete();
     this.steel = createSteel();
@@ -648,7 +652,7 @@ export class TextureLibrary {
     const load = (file: string, srgb: boolean, repeat: number) =>
       new Promise<THREE.Texture>((resolve, reject) => {
         loader.load(
-          `./assets/textures/${file}`,
+          file.startsWith('./') ? file : `./assets/textures/${file}`,
           (tex) => {
             tex.wrapS = THREE.RepeatWrapping;
             tex.wrapT = THREE.RepeatWrapping;
@@ -661,6 +665,11 @@ export class TextureLibrary {
           reject,
         );
       });
+    const applyMaps = (target: PBRMaps, diff: THREE.Texture, nor: THREE.Texture, rough: THREE.Texture) => {
+      target.map = diff as THREE.CanvasTexture;
+      target.normalMap = nor as THREE.CanvasTexture;
+      target.roughnessMap = rough as THREE.CanvasTexture;
+    };
     try {
       const [
         asphaltDiff,
@@ -695,24 +704,78 @@ export class TextureLibrary {
         load('granite_wall_nor_gl_1k.jpg', false, 4),
         load('granite_wall_rough_1k.jpg', false, 4),
       ]);
-      this.asphalt.map = asphaltDiff as THREE.CanvasTexture;
-      this.asphalt.normalMap = asphaltNor as THREE.CanvasTexture;
-      this.asphalt.roughnessMap = asphaltRough as THREE.CanvasTexture;
-      this.brick.map = brickDiff as THREE.CanvasTexture;
-      this.brick.normalMap = brickNor as THREE.CanvasTexture;
-      this.brick.roughnessMap = brickRough as THREE.CanvasTexture;
-      this.concrete.map = concDiff as THREE.CanvasTexture;
-      this.concrete.normalMap = concNor as THREE.CanvasTexture;
-      this.concrete.roughnessMap = concRough as THREE.CanvasTexture;
-      this.limestone.map = limeDiff as THREE.CanvasTexture;
-      this.limestone.normalMap = limeNor as THREE.CanvasTexture;
-      this.limestone.roughnessMap = limeRough as THREE.CanvasTexture;
-      this.granite.map = granDiff as THREE.CanvasTexture;
-      this.granite.normalMap = granNor as THREE.CanvasTexture;
-      this.granite.roughnessMap = granRough as THREE.CanvasTexture;
-      for (const cb of this.listeners) cb();
+      applyMaps(this.asphalt, asphaltDiff, asphaltNor, asphaltRough);
+      applyMaps(this.brick, brickDiff, brickNor, brickRough);
+      applyMaps(this.concrete, concDiff, concNor, concRough);
+      applyMaps(this.limestone, limeDiff, limeNor, limeRough);
+      applyMaps(this.granite, granDiff, granNor, granRough);
     } catch {
       // Keep procedural maps if a CC0 file is unavailable.
     }
+    try {
+      const pbr = (name: string) => `./assets/textures/pbr/${name}`;
+      const [
+        roadDiff,
+        roadNor,
+        roadRough,
+        wornDiff,
+        wornNor,
+        wornRough,
+        weatherDiff,
+        weatherNor,
+        weatherRough,
+        plazaDiff,
+        plazaNor,
+        plazaRough,
+        brickDiff,
+        brickNor,
+        brickRough,
+        steelDiff,
+        steelNor,
+        steelRough,
+        wallDiff,
+        wallNor,
+        wallRough,
+        glassDiff,
+        glassNor,
+        glassRough,
+      ] = await Promise.all([
+        load(pbr('asphalt_02_diff_1k.jpg'), true, 22),
+        load(pbr('asphalt_02_nor_gl_1k.jpg'), false, 22),
+        load(pbr('asphalt_02_rough_1k.jpg'), false, 22),
+        load(pbr('concrete_floor_worn_001_diff_1k.jpg'), true, 10),
+        load(pbr('concrete_floor_worn_001_nor_gl_1k.jpg'), false, 10),
+        load(pbr('concrete_floor_worn_001_rough_1k.jpg'), false, 10),
+        load(pbr('asphalt_weathered_diff_1k.jpg'), true, 16),
+        load(pbr('asphalt_weathered_nor_gl_1k.jpg'), false, 16),
+        load(pbr('asphalt_weathered_rough_1k.jpg'), false, 16),
+        load(pbr('checkered_pavement_tiles_diff_1k.jpg'), true, 8),
+        load(pbr('checkered_pavement_tiles_nor_gl_1k.jpg'), false, 8),
+        load(pbr('checkered_pavement_tiles_rough_1k.jpg'), false, 8),
+        load(pbr('red_brick_03_diff_1k.jpg'), true, 7),
+        load(pbr('red_brick_03_nor_gl_1k.jpg'), false, 7),
+        load(pbr('red_brick_03_rough_1k.jpg'), false, 7),
+        load(pbr('metal_plate_diff_1k.jpg'), true, 5),
+        load(pbr('metal_plate_nor_gl_1k.jpg'), false, 5),
+        load(pbr('metal_plate_rough_1k.jpg'), false, 5),
+        load(pbr('concrete_wall_003_diff_1k.jpg'), true, 6),
+        load(pbr('concrete_wall_003_nor_gl_1k.jpg'), false, 6),
+        load(pbr('concrete_wall_003_rough_1k.jpg'), false, 6),
+        load(pbr('facade_glass_diff_1k.jpg'), true, 4),
+        load(pbr('facade_glass_nor_gl_1k.jpg'), false, 4),
+        load(pbr('facade_glass_rough_1k.jpg'), false, 4),
+      ]);
+      applyMaps(this.asphalt, roadDiff, roadNor, roadRough);
+      applyMaps(this.concrete, wornDiff, wornNor, wornRough);
+      applyMaps(this.weatheredAsphalt, weatherDiff, weatherNor, weatherRough);
+      applyMaps(this.plaza, plazaDiff, plazaNor, plazaRough);
+      applyMaps(this.brick, brickDiff, brickNor, brickRough);
+      applyMaps(this.steel, steelDiff, steelNor, steelRough);
+      applyMaps(this.limestone, wallDiff, wallNor, wallRough);
+      applyMaps(this.windows, glassDiff, glassNor, glassRough);
+    } catch {
+      // Keep earlier CC0 or procedural maps if the Mint PBR pack is unavailable.
+    }
+    for (const cb of this.listeners) cb();
   }
 }

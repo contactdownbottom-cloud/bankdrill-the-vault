@@ -86,10 +86,22 @@ export function buildDowntown(
   buildGround(group, mats);
   buildRoads(group, mats);
   const river = buildRiverAndBridges(group, mats, colliders, lamps);
-  buildCityBlocks(group, mats, colliders, covers);
-  buildStreetFurniture(group, mats, lamps, covers);
-  const trafficLights = buildTrafficLights(group, mats);
-  buildParkingGarage(group, mats, colliders);
+  const buildings = new THREE.Group();
+  buildings.name = 'proc-city-buildings';
+  buildCityBlocks(buildings, mats, colliders, covers);
+  group.add(buildings);
+  const furniture = new THREE.Group();
+  furniture.name = 'proc-street-furniture';
+  buildStreetFurniture(furniture, mats, lamps, covers);
+  group.add(furniture);
+  const trafficRoot = new THREE.Group();
+  trafficRoot.name = 'proc-traffic-lights';
+  const trafficLights = buildTrafficLights(trafficRoot, mats);
+  group.add(trafficRoot);
+  const garage = new THREE.Group();
+  garage.name = 'proc-garage';
+  buildParkingGarage(garage, mats, colliders);
+  group.add(garage);
   buildBoundary(group, mats, colliders);
   buildSkyline(group, mats);
   return { ...river, trafficLights };
@@ -100,7 +112,7 @@ function buildGround(group: THREE.Group, mats: MaterialLibrary): void {
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   group.add(ground);
-  const plaza = new THREE.Mesh(new THREE.BoxGeometry(40, 0.08, 18), mats.limestone);
+  const plaza = new THREE.Mesh(new THREE.BoxGeometry(40, 0.08, 18), mats.plaza);
   plaza.position.set(0, 0.04, -16);
   plaza.receiveShadow = true;
   group.add(plaza);
@@ -152,7 +164,7 @@ function buildRoads(group: THREE.Group, mats: MaterialLibrary): void {
     [-108, 24, 4.2, 26],
   ];
   for (const [x, z, w, d] of alleys) {
-    addMesh(group, new THREE.BoxGeometry(w, 0.04, d), mats.asphalt, x, 0.02, z, false, true);
+    addMesh(group, new THREE.BoxGeometry(w, 0.04, d), mats.weatheredAsphalt, x, 0.02, z, false, true);
   }
 }
 
@@ -503,6 +515,8 @@ function buildStreetFurniture(
     group.add(plate);
   }
 
+  const parked = new THREE.Group();
+  parked.name = 'proc-parked-cars';
   const carMat = new THREE.MeshPhysicalMaterial({ color: 0x1a1c22, metalness: 0.7, roughness: 0.28, clearcoat: 0.8 });
   for (let i = 0; i < 12; i++) {
     const x = -120 + i * 14;
@@ -512,9 +526,10 @@ function buildStreetFurniture(
     addMesh(car, new THREE.BoxGeometry(4.2, 0.7, 1.8), carMat, 0, 0.55, 0);
     addMesh(car, new THREE.BoxGeometry(2.2, 0.55, 1.7), mats.blackGlass, -0.2, 1.1, 0);
     car.position.set(x, 0, z);
-    group.add(car);
+    parked.add(car);
     covers.push({ x, y: 0, z: z + (z > 0 ? 1.4 : -1.4), nx: 0, nz: z > 0 ? 1 : -1 });
   }
+  group.add(parked);
 }
 
 function buildTrafficLights(group: THREE.Group, mats: MaterialLibrary): { group: THREE.Group; phase: number }[] {

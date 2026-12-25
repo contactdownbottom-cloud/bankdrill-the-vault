@@ -64,4 +64,5 @@ const game = new Game(canvas, ui);
   }),
   renderer: () => game.rendererInfo,
   assets: () => game.assets.results,
+  mint: () => game.mintDressing,
 };
