@@ -14,8 +14,8 @@ export const MISSION01_SHOTS: Mission01CineShot[] = [
   },
   {
     step: 2,
-    title: 'The Crew',
-    caption: 'Mastermind, Breacher, Hacker, and Enforcer brief the headquarters robbery outside the gold doors.',
+    title: 'Four Intruders Planning',
+    caption: 'Scout, Breacher, Hacker, and Enforcer brief the headquarters robbery outside the gold doors.',
     duration: 6,
     from: new THREE.Vector3(-8, 3.2, -10),
     to: new THREE.Vector3(-4.5, 2.4, -14),

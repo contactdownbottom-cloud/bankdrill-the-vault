@@ -7,14 +7,14 @@ import { GETAWAY_SPAWN } from './EscapeVehicle';
 import { INTRUDER_DEFS, type IntruderActor, type IntruderId } from './types';
 
 const HOMES: Record<IntruderId, THREE.Vector3> = {
-  mastermind: new THREE.Vector3(-2.2, 0, -38),
+  scout: new THREE.Vector3(-2.2, 0, -38),
   breacher: new THREE.Vector3(-11.2, -10, -39.5),
   hacker: new THREE.Vector3(1.4, -10, -58),
   enforcer: new THREE.Vector3(3.6, 0, -42),
 };
 
 const PLANNING: Record<IntruderId, THREE.Vector3> = {
-  mastermind: new THREE.Vector3(-3.4, 0, -18.5),
+  scout: new THREE.Vector3(-3.4, 0, -18.5),
   breacher: new THREE.Vector3(-1.6, 0, -19.4),
   hacker: new THREE.Vector3(0.4, 0, -18.2),
   enforcer: new THREE.Vector3(2.2, 0, -19.1),
@@ -35,9 +35,10 @@ export class IntruderAI {
   spawnPlanning(): void {
     this.clear();
     for (const def of INTRUDER_DEFS) {
-      const rig = createHumanoid('enemy', this.mats, { accent: def.accent });
+      const rig = createHumanoid(def.id, this.mats);
       this.scene.add(rig.root);
-      attachWeapon(rig, createWeaponMesh(def.id === 'enforcer' ? 'goldAK' : def.id === 'hacker' ? 'smg' : 'pistol', this.mats));
+      const weapon = def.id === 'breacher' ? 'shotgun' : def.id === 'enforcer' ? 'marksman' : def.id === 'hacker' ? 'smg' : 'pistol';
+      attachWeapon(rig, createWeaponMesh(weapon, this.mats));
       const pos = PLANNING[def.id].clone();
       const actor: IntruderActor = {
         id: def.id,

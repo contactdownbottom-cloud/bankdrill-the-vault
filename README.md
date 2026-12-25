@@ -26,10 +26,14 @@ npm run preview
 - Live downtown minimap and district HUD with Mission 01 objective markers
 - CC0 Poly Haven 1K PBR maps for asphalt, brick, concrete, limestone, and granite
 - Official Guard One and Guard Two character art on the title, select, armory, Mission 01 Step 7, and gameplay HUD
-- Guard One and Guard Two with upgraded 3D models, procedural animation, abilities, and armory loadouts
+- Official weapon renders for Guard One's black pistol, Guard One's tactical rifle, and Guard Two's gold AK-47 on armory cards, the weapon wheel, and the gameplay HUD
+- Guard One and Guard Two with hierarchical 3D rigs, procedural animation, abilities, armory loadouts, and combat/action/locomotion reference sheets
+- Official A-pose intruder and civilian renders for Free Roam select, Mission 01 briefing, HUD trackers, and debrief portraits
+- Mission 01 intruders and civilian NPCs with A-pose-matched 3D outfits, black knit balaclavas, and role silhouettes, plus Free Roam character select for every imported character
+- Extra tactical actions from the Guard One / Guard Two action sheets: vault/mantle, cover peek, reload, melee takedown, rescue/interact, downed/revive, and terminal secure
 - AAA third-person camera system with eight gameplay views, wall collision, cinematic blends, and persistent Camera Settings
 - Weapon wheel, five firearms, melee, armored SUV
-- Mission 01: The Headquarters Heist with a 9-step 3D cinematic, Guard One / Guard Two select, 5:00 countdown, four named intruders, civilian evacuation, treasure recovery, security and vault objectives, and a ranked debrief that unlocks Mission 02
+- Mission 01: The Headquarters Heist with a 9-step 3D cinematic, Guard One / Guard Two select, 5:00 countdown, four named intruders with official portraits, civilian evacuation, treasure recovery, security and vault objectives, and a ranked debrief that unlocks Mission 02
 - 10-mission vault defense campaign, AI partner, local split-screen co-op
 - Keyboard/mouse and Xbox / DualSense gamepad support with remapping and haptics
 - Procedural Web Audio, localStorage saves, graphics presets, live FPS counter

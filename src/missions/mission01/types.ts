@@ -4,7 +4,7 @@ import type { HumanoidRig } from '../../characters/Humanoid';
 
 export type Mission01Phase = 'idle' | 'cinematic' | 'characterSelect' | 'gameplay' | 'success' | 'failure';
 
-export type IntruderId = 'mastermind' | 'breacher' | 'hacker' | 'enforcer';
+export type IntruderId = 'scout' | 'breacher' | 'hacker' | 'enforcer';
 
 export type IntruderStatus = 'planning' | 'breaching' | 'looting' | 'combat' | 'fleeing' | 'stopped';
 
@@ -65,9 +65,10 @@ export interface Mission01Hud {
   urgency: 'normal' | 'warn' | 'critical';
   intrudersStopped: number;
   intruderTotal: number;
-  intruders: { id: IntruderId; name: string; health: number; maxHealth: number; status: IntruderStatus }[];
+  intruders: { id: IntruderId; name: string; role: string; health: number; maxHealth: number; status: IntruderStatus }[];
   civiliansRescued: number;
   civilianTotal: number;
+  civilians: { id: string; name: string; rescued: boolean; evacuated: boolean }[];
   treasureRecovered: number;
   treasureTotal: number;
   securitySecured: boolean;
@@ -110,7 +111,7 @@ export const MISSION01_CIVILIAN_COUNT = 4;
 export const MISSION01_TREASURE_COUNT = 8;
 
 export const INTRUDER_DEFS: { id: IntruderId; name: string; role: string; accent: number; health: number }[] = [
-  { id: 'mastermind', name: 'Mastermind', role: 'Crew Leader', accent: 0xd4af37, health: 140 },
+  { id: 'scout', name: 'Scout', role: 'Recon Specialist', accent: 0xd4af37, health: 140 },
   { id: 'breacher', name: 'Breacher', role: 'Entry Specialist', accent: 0xd64545, health: 160 },
   { id: 'hacker', name: 'Hacker', role: 'Systems Intrusion', accent: 0x4ec4ff, health: 110 },
   { id: 'enforcer', name: 'Enforcer', role: 'Heavy Gunner', accent: 0x6dcaa0, health: 180 },
