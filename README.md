@@ -23,7 +23,8 @@ npm run preview
 - Three.js WebGL2 renderer with ACES Filmic tone mapping, PBR materials, soft shadows, bloom, and procedural canvas textures
 - Day/night cycle and dynamic weather: clear, rain, storm, fog
 - Explorable downtown grid, Genesee River bridge, enterable HQ, rooftop helipad, and underground vault
-- Guard One and Guard Two with procedural animation, abilities, and armory loadouts
+- Official Guard One and Guard Two character art on the title, select, armory, Mission 01 Step 7, and gameplay HUD
+- Guard One and Guard Two with upgraded 3D models, procedural animation, abilities, and armory loadouts
 - Third-person camera, weapon wheel, five firearms, melee, armored SUV
 - Mission 01: The Headquarters Heist with a 9-step 3D cinematic, Guard One / Guard Two select, 5:00 countdown, four named intruders, civilian evacuation, treasure recovery, security and vault objectives, and a ranked debrief that unlocks Mission 02
 - 10-mission vault defense campaign, AI partner, local split-screen co-op
