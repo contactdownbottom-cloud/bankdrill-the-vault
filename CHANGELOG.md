@@ -187,3 +187,56 @@ Scope: same review PR. Not merged to `main`. Not deployed to production.
 - `npx tsc --noEmit`: zero errors
 - `npm run build`: succeeded; `dist/index.html` still uses `./assets/...`. Initial chunks remain `index` 326.46 kB / 94.76 kB gzip and `three` 600.19 kB / 148.69 kB gzip. Rapier, PostFX, FBXLoader, and Mission 01 stay async.
 - Production preview smoke on `/?debug=1`: title rendered, zero console errors, zero 404s, 20/20 Mint models, Rapier ready with 132 colliders, Camera Settings opened, Character Select switched to Guard Two, daytime clear free roam, WASD moved the player (`z` 8 → 7.49), Mission 01 started into cinematic step 1.
+
+## Phase 4 — Playwright E2E smoke suite and PR CI
+
+Date: 2026-12-28  
+Branch: `cursor/phase1-tests-ci-hardening-3cbc`  
+Scope: same review PR. Not merged to `main` by this change. The repository owner will merge PR #15 after CI is green; that merge deploys through the existing GitHub Pages workflow.
+
+### 1. Playwright E2E smoke suite
+
+**Affected files:** `package.json`, `package-lock.json`, `playwright.config.ts`, `e2e/smoke.spec.ts`, `.gitignore`
+
+**Risk evaluation:** Low for gameplay. The suite only reads the production preview and clicks existing menu actions. Headless Chromium uses software WebGL (`--use-gl=angle --use-angle=swiftshader --enable-webgl --ignore-gpu-blocklist`) so the checks can run on GitHub Actions. Menu clicks go through the DOM because a stalled animation frame can make Playwright's pointer-stability wait time out.
+
+**Implementation:** Added `@playwright/test` and `npm run test:e2e`. `playwright.config.ts` starts `vite preview` on port 4173 with `--strictPort` and runs Chromium. `e2e/smoke.spec.ts` checks the production `dist/` build for:
+- title screen with zero `console.error`, zero `pageerror`, and zero HTTP 404s
+- debug hooks hidden on `/` and exposed on `/?debug=1`
+- Camera Settings defaults, including First-Person unchecked
+- Character Select switching Guard One to Guard Two
+- daytime Free Roam and WASD movement
+- Mission 01 opening cinematic
+
+`npm run test:e2e` expects `npm run build` first so preview serves `dist/`.
+
+**Verification:** `npm run test:e2e` — 6 passed.
+
+### 2. Wire E2E into pull-request CI
+
+**Affected files:** `.github/workflows/ci.yml`
+
+**Risk evaluation:** Low. The new `e2e` job runs only on pull requests to `main` and `workflow_dispatch`. It does not deploy. It rebuilds, installs Chromium, and runs the smoke suite after the existing `verify` job.
+
+**Implementation:** Added an `e2e` job that runs `npm ci`, `npm run build`, `npx playwright install --with-deps chromium`, and `npm run test:e2e`.
+
+**Verification:** Local equivalents passed. CI will run the new job on the pull request.
+
+### 3. Deploy workflow left ready for the approved merge
+
+**Affected files:** none in `.github/workflows/deploy.yml`
+
+**Risk evaluation:** Low. `deploy.yml` still builds and publishes GitHub Pages on push to `main`. This Phase 4 commit does not change that flow.
+
+**Implementation:** Left the deploy workflow unchanged so the approved merge of PR #15 can deploy. For later deploys, a GitHub Environment protection rule on `github-pages` can require a manual reviewer before Pages publishes. That rule is optional and is not enabled here, because the owner approved merge-to-deploy for this pull request.
+
+**Verification:** `deploy.yml` still triggers on push to `main` and deploys `./dist`.
+
+### 4. Final verification
+
+**Verification results:**
+- `npm test`: 10 files, 39 tests, all passing
+- `npx tsc --noEmit`: zero errors
+- `npm run build`: succeeded; `dist/index.html` still uses `./assets/...`
+- `npm run test:e2e`: 6/6 passing against the production preview
+
