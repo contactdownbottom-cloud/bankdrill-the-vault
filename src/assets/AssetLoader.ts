@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MINT_MODEL_CATALOG } from './mintCatalog';
 
@@ -46,7 +45,6 @@ export async function probeModelUrl(url: string): Promise<boolean> {
 
 export class AssetLoader {
   private gltf = new GLTFLoader();
-  private fbx = new FBXLoader();
   private cache = new Map<string, THREE.Group>();
   results: ModelLoadResult[] = [];
 
@@ -56,7 +54,8 @@ export class AssetLoader {
     const format = formatOf(url);
     let group: THREE.Group;
     if (format === 'fbx') {
-      const root = await this.fbx.loadAsync(url);
+      const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js');
+      const root = await new FBXLoader().loadAsync(url);
       group = root;
     } else if (format === 'glb' || format === 'gltf') {
       const gltf = await this.gltf.loadAsync(url);

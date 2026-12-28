@@ -26,7 +26,7 @@ import {
 import { animateHumanoid, attachWeapon, createHumanoid, createWeaponMesh, setMask, type HumanoidRig } from './characters/Humanoid';
 import { EffectsPool } from './combat/Effects';
 import { MaterialLibrary } from './gfx/Materials';
-import { PostFX } from './gfx/PostFX';
+import type { PostFX } from './gfx/PostFX';
 import { TextureLibrary } from './gfx/Textures';
 import { UI } from './ui/UI';
 import { ArmoredVehicle } from './vehicle/Vehicle';
@@ -52,8 +52,8 @@ import { LightBudget } from './gfx/LightBudget';
 import { qualitySettings, normalizePreset } from './gfx/Quality';
 import { disablePropShadows, freezeStaticTree, mergeStaticMeshes } from './gfx/StaticScene';
 import { Minimap } from './ui/Minimap';
-import { Mission01GameMode, type Mission01Host } from './missions/mission01/Mission01GameMode';
-import { Mission01Manager } from './missions/mission01/Mission01Manager';
+import type { Mission01GameMode, Mission01Host } from './missions/mission01/Mission01GameMode';
+import type { Mission01Manager } from './missions/mission01/Mission01Manager';
 import type { Mission01Debrief } from './missions/mission01/types';
 import type { IntruderActor } from './missions/mission01/types';
 import {
@@ -198,8 +198,10 @@ export class Game {
   armoryPreviewScene = new THREE.Scene();
   armoryPreviewCamera = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
   appliedQualityKey = '';
-  mission01Manager!: Mission01Manager;
-  mission01!: Mission01GameMode;
+  mission01Manager: Mission01Manager | null = null;
+  mission01: Mission01GameMode | null = null;
+  private mission01Load: Promise<void> | null = null;
+  private postLoad: Promise<void> | null = null;
   cineGuards: { rig: HumanoidRig; pos: THREE.Vector3 }[] = [];
   mintDressing: MintDressingResult | null = null;
 
@@ -289,16 +291,16 @@ export class Game {
         this.armoryPreviewAction = action;
       },
       onSettingsBack: () => this.closeSettings(),
-      onSkipCinematic: () => this.mission01.skipCut(),
-      onSkipAllCinematic: () => this.mission01.skipAllCuts(),
+      onSkipCinematic: () => this.mission01?.skipCut(),
+      onSkipAllCinematic: () => this.mission01?.skipAllCuts(),
       onMission01Confirm: (character, coop) => {
         this.save.selectedCharacter = character;
         this.mode = coop ? 'coop' : 'campaign';
         writeSave(this.save);
-        this.mission01.chooseOperative({ character, mode: this.mode });
+        this.mission01?.chooseOperative({ character, mode: this.mode });
       },
       onRetryMission: () => {
-        if (this.lastFailedMission === 1) this.mission01.retry();
+        if (this.lastFailedMission === 1) this.mission01?.retry();
         else this.startMission(this.lastFailedMission);
       },
       onLaunchMission02: () => this.startMission(2),
@@ -310,21 +312,15 @@ export class Game {
     });
     this.minimap = new Minimap(uiRoot);
 
-    this.mission01Manager = new Mission01Manager(this.scene, this.mats, this.world.colliders, this.audio);
-    this.mission01 = new Mission01GameMode(this.createMission01Host(), this.mission01Manager);
-
     this.cameras = [
       new BankdrillCameraSystem(window.innerWidth / window.innerHeight, this.cameraSettings),
       new BankdrillCameraSystem(window.innerWidth / window.innerHeight, { ...this.cameraSettings }),
     ];
     for (const cam of this.cameras) cam.setSceneRoot(this.world.group);
-    this.post = [
-      new PostFX(this.renderer, this.scene, this.cameras[0].camera, window.innerWidth, window.innerHeight),
-      new PostFX(this.renderer, this.scene, this.cameras[1].camera, window.innerWidth, window.innerHeight),
-    ];
     this.applyGraphics();
     this.registerStreaming();
     this.ui.show('title');
+    void this.ensureMission01();
     window.addEventListener('resize', this.onResize);
     canvas.addEventListener('click', () => {
       void this.audio.unlock();
@@ -332,6 +328,36 @@ export class Game {
     });
     this.renderer.setAnimationLoop(() => this.frame());
     void this.bootRuntime();
+  }
+
+  async ensureMission01(): Promise<void> {
+    if (this.mission01 && this.mission01Manager) return;
+    if (!this.mission01Load) {
+      this.mission01Load = Promise.all([
+        import('./missions/mission01/Mission01GameMode'),
+        import('./missions/mission01/Mission01Manager'),
+      ]).then(([modeMod, managerMod]) => {
+        this.mission01Manager = new managerMod.Mission01Manager(this.scene, this.mats, this.world.colliders, this.audio);
+        this.mission01 = new modeMod.Mission01GameMode(this.createMission01Host(), this.mission01Manager);
+      });
+    }
+    await this.mission01Load;
+  }
+
+  private async ensurePostFX(): Promise<void> {
+    if (this.post.length === 2) return;
+    if (!this.postLoad) {
+      this.postLoad = import('./gfx/PostFX').then(({ PostFX }) => {
+        if (this.post.length === 2) return;
+        this.post = [
+          new PostFX(this.renderer, this.scene, this.cameras[0].camera, window.innerWidth, window.innerHeight),
+          new PostFX(this.renderer, this.scene, this.cameras[1].camera, window.innerWidth, window.innerHeight),
+        ];
+        const quality = qualitySettings(normalizePreset(this.save.graphics.preset), window.devicePixelRatio || 1, this.adaptiveScale);
+        for (const p of this.post) p.enabled = quality.bloom;
+      });
+    }
+    await this.postLoad;
   }
 
   private async bootRuntime(): Promise<void> {
@@ -405,7 +431,7 @@ export class Game {
 
   private startFreeRoam(): void {
     void this.audio.unlock();
-    this.mission01.abort();
+    this.mission01?.abort();
     this.clearCineGuards();
     this.freeRoam = true;
     this.mission = null;
@@ -426,7 +452,7 @@ export class Game {
       this.startMission01();
       return;
     }
-    this.mission01.abort();
+    this.mission01?.abort();
     this.clearCineGuards();
     this.mission = def;
     this.weather.setWeather(def.weather);
@@ -451,8 +477,14 @@ export class Game {
   }
 
   private startMission01(): void {
+    void this.startMission01Async();
+  }
+
+  private async startMission01Async(): Promise<void> {
     const def = MISSIONS.find((m) => m.id === 1);
     if (!def) return;
+    await this.ensureMission01();
+    if (!this.mission01) return;
     this.mission = def;
     this.weather.setWeather(def.weather);
     this.weather.timeOfDay = def.timeOfDay;
@@ -487,8 +519,10 @@ export class Game {
         this.clearCineGuards();
         this.screen = 'playing';
         this.ui.show('playing');
-        this.cameras[0].beginBlendFrom(this.mission01.cinematic.camera, 1.2);
-        this.cameras[1].beginBlendFrom(this.mission01.cinematic.camera, 1.2);
+        if (this.mission01) {
+          this.cameras[0].beginBlendFrom(this.mission01.cinematic.camera, 1.2);
+          this.cameras[1].beginBlendFrom(this.mission01.cinematic.camera, 1.2);
+        }
         this.input.requestLock();
       },
       showSuccess: (debrief) => {
@@ -848,6 +882,7 @@ export class Game {
     this.weather.setShadowSize(quality.shadowMapSize);
     this.weather.setShadowExtent(quality.shadowExtent);
     this.weather.sun.castShadow = quality.shadows;
+    if (quality.bloom) void this.ensurePostFX();
     for (const p of this.post) p.enabled = quality.bloom;
     this.lightBudget.maxActive = quality.maxPointLights;
     this.streaming.applyBudget({
@@ -870,7 +905,7 @@ export class Game {
 
   private toTitle(): void {
     this.clearActors();
-    this.mission01.abort();
+    this.mission01?.abort();
     this.clearCineGuards();
     this.ui.updateMission01Hud(null);
     this.screen = 'title';
@@ -938,12 +973,12 @@ export class Game {
       indoors,
     );
     applySceneExposure(this.renderer, this.scene, this.weather.isNight(), indoors);
-    this.cineLight.intensity = this.mission01.inCinematic ? 10 : 0;
-    this.lightBudget.update(streamFocus, this.mission01.inCinematic);
+    this.cineLight.intensity = this.mission01?.inCinematic ? 10 : 0;
+    this.lightBudget.update(streamFocus, Boolean(this.mission01?.inCinematic));
     this.updateArmoryPreview(dt);
     if (this.screen === 'playing') this.save.playTime += dt;
-    if (this.screen === 'playing' && this.mission01.phase !== 'failure') this.updatePlay(dt, elapsed);
-    else if (this.mission01.inCinematic || this.mission01.phase === 'failure') {
+    if (this.screen === 'playing' && this.mission01?.phase !== 'failure') this.updatePlay(dt, elapsed);
+    else if (this.mission01 && (this.mission01.inCinematic || this.mission01.phase === 'failure')) {
       this.mission01.updateCinematic(Math.min(0.25, elapsed), window.innerWidth / window.innerHeight);
     } else if (this.players.length > 0 && (this.screen === 'paused' || this.screen === 'settings' || this.screen === 'cameraSettings' || this.screen === 'inventory' || this.screen === 'progress')) {
       this.previewCameras(dt);
@@ -995,7 +1030,7 @@ export class Game {
     if (this.partner) this.updatePartner(this.partner, dt);
     this.updateEnemies(dt);
     this.updateVehicle(inputs[0], dt);
-    if (this.mission01.inGameplay) this.updateMission01(elapsed);
+    if (this.mission01?.inGameplay) this.updateMission01(elapsed);
     else this.updateMission(elapsed);
     this.hudAccum += dt;
     if (this.hudAccum >= 0.066) {
@@ -1005,6 +1040,7 @@ export class Game {
   }
 
   private updateMission01(dt: number): void {
+    if (!this.mission01 || !this.mission01Manager) return;
     this.hitMarker = Math.max(0, this.hitMarker - dt);
     const targets = [...this.players, ...(this.partner ? [this.partner] : [])].filter((a) => !a.downed);
     const escort = this.players[0]?.pos ?? null;
@@ -1234,7 +1270,7 @@ export class Game {
       }
     }
     let hitIntruder: IntruderActor | null = null;
-    if (this.mission01.inGameplay) {
+    if (this.mission01?.inGameplay && this.mission01Manager) {
       for (const intruder of this.mission01Manager.combatTargets()) {
         const t = this.raySphere(origin, dir, this.sphereCenter.copy(intruder.pos).setY(intruder.pos.y + 1.1), 0.55);
         if (t !== null && t < best) {
@@ -1258,7 +1294,7 @@ export class Game {
     }
     const end = this.shotEnd.copy(origin).addScaledVector(dir, best);
     this.effects.tracer(origin, end);
-    if (hitIntruder) {
+    if (hitIntruder && this.mission01Manager) {
       const bonus = source?.character === 'guardTwo' && source.abilityActive > 0 ? 1.35 : 1;
       const stopped = this.mission01Manager.intruders.damage(hitIntruder, damage * bonus);
       this.hitMarker = 0.12;
@@ -1335,7 +1371,7 @@ export class Game {
         if (e.health <= 0) this.killEnemy(e);
       }
     }
-    if (this.mission01.inGameplay) {
+    if (this.mission01?.inGameplay && this.mission01Manager) {
       for (const intruder of this.mission01Manager.combatTargets()) {
         if (intruder.pos.distanceTo(actor.pos) < 2.1) {
           const stopped = this.mission01Manager.intruders.damage(intruder, 45);
@@ -1371,7 +1407,7 @@ export class Game {
   }
 
   private tryInteract(actor: Actor): void {
-    if (this.mission01.inGameplay) {
+    if (this.mission01?.inGameplay && this.mission01Manager) {
       const handled = this.mission01Manager.interact(actor.pos);
       if (handled) {
         this.ui.toast(handled);
@@ -1395,8 +1431,8 @@ export class Game {
       return;
     }
     this.holdAction(actor, best.kind === 'civilian' || best.kind === 'vip' ? 'rescue' : best.kind === 'terminal' || best.kind === 'vault' ? 'hack' : 'interact');
-    if (this.mission01.inGameplay && best.kind !== 'elevator' && best.kind !== 'door' && best.kind !== 'vault') return;
-    if (best.id.startsWith('m1-') && !this.mission01.inGameplay) return;
+    if (this.mission01?.inGameplay && best.kind !== 'elevator' && best.kind !== 'door' && best.kind !== 'vault') return;
+    if (best.id.startsWith('m1-') && !this.mission01?.inGameplay) return;
     if (best.kind === 'elevator') {
       const floors = [0, 6, 12, 18, 42, -10];
       const idx = floors.findIndex((f) => Math.abs(actor.pos.y - f) < 1.2);
@@ -1555,7 +1591,7 @@ export class Game {
   }
 
   private nearestCombatant(from: THREE.Vector3): { pos: THREE.Vector3 } | null {
-    if (this.mission01.inGameplay) {
+    if (this.mission01?.inGameplay && this.mission01Manager) {
       let best: IntruderActor | null = null;
       let d = 999;
       for (const intruder of this.mission01Manager.combatTargets()) {
@@ -1753,8 +1789,8 @@ export class Game {
           }
         : undefined,
     });
-    this.ui.updateMission01Hud(this.mission01.inGameplay ? this.mission01Manager.hud() : null);
-    const objectives = this.mission01.inGameplay
+    this.ui.updateMission01Hud(this.mission01?.inGameplay && this.mission01Manager ? this.mission01Manager.hud() : null);
+    const objectives = this.mission01?.inGameplay && this.mission01Manager
       ? [
           { x: 0, z: -40, label: 'HQ' },
           { x: -12, z: -40, label: 'Security' },
@@ -1782,7 +1818,7 @@ export class Game {
 
   private currentObjective(): string {
     if (this.freeRoam) return 'Explore HQ, vault, rooftop, streets, and the armored SUV.';
-    if (this.mission01.inGameplay) return this.mission01Manager.hud().objective;
+    if (this.mission01?.inGameplay && this.mission01Manager) return this.mission01Manager.hud().objective;
     if (!this.mission) return '';
     const alive = this.enemies.filter((e) => e.alive).length;
     return `${this.mission.objectives[0]} · Wave ${this.wave}/${this.mission.waves} · Hostiles ${alive}`;
@@ -1791,7 +1827,7 @@ export class Game {
   private currentPrompt(actor: Actor): string {
     if (actor.inVehicle) return `${this.input.glyphs(actor.index).vehicle} Exit vehicle`;
     if (actor.pos.distanceTo(this.vehicle.position) < 3.4) return `${this.input.glyphs(actor.index).vehicle} Enter armored SUV`;
-    if (this.mission01.inGameplay) {
+    if (this.mission01?.inGameplay && this.mission01Manager) {
       const m1 = this.mission01Manager.prompt(actor.pos, this.input.glyphs(actor.index).interact);
       if (m1) return m1;
     }
@@ -1910,7 +1946,7 @@ export class Game {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const cineCam =
-      this.mission01.inCinematic || this.mission01.phase === 'failure'
+      this.mission01 && (this.mission01.inCinematic || this.mission01.phase === 'failure')
         ? this.mission01.phase === 'characterSelect' || this.mission01.phase === 'failure'
           ? this.mission01.updateCinematic(0, w / h)
           : this.mission01.cinematic.camera
@@ -1940,9 +1976,10 @@ export class Game {
   }
 
   private drawCamera(camera: THREE.Camera, index: number): void {
-    if (this.post[index].enabled && (this.players.length > 0 || this.mission01.active) && this.mode !== 'coop') {
-      this.post[index].setCamera(camera);
-      this.post[index].render();
+    const post = this.post[index];
+    if (post?.enabled && (this.players.length > 0 || this.mission01?.active) && this.mode !== 'coop') {
+      post.setCamera(camera);
+      post.render();
     } else {
       this.renderer.render(this.scene, camera);
     }

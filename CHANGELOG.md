@@ -67,3 +67,67 @@ Scope: review-only pull request. Not merged to `main`. Not deployed to productio
 - Existing gameplay functionality verified intact: title flow, inventory/loadout, camera settings (first-person off by default), free roam, Rapier physics, Mint world dressing
 
 Existing campaign, combat, camera, and mission rules were not redesigned in this phase.
+
+## Phase 2 — Bundle splitting, asset dedupe, license reconciliation
+
+Date: 2026-12-28  
+Branch: `cursor/phase1-tests-ci-hardening-3cbc`  
+Scope: same review PR. Not merged to `main`. Not deployed to production.
+
+### 1. Bundle code-splitting and size reduction
+
+**Affected files:** `vite.config.ts`, `src/physics/PhysicsWorld.ts`, `src/gfx/PostFX.ts` (loaded dynamically), `src/assets/AssetLoader.ts`, `src/Game.ts`, `src/main.ts`
+
+**Risk evaluation:** Medium. Title/boot now starts before Rapier WASM, Mission 01 controllers, and High-preset post-processing finish loading. AABB physics remains the fallback until Rapier is ready. Mission 01 start waits for its async chunk. Default Balanced/Performance presets never download PostFX. No `.fbx` files exist under `public/`; FBX support remains behind a dynamic import.
+
+**Implementation:**
+- Rapier loads with `import('@dimforge/rapier3d-compat')` inside `PhysicsWorld.init()`.
+- PostFX loads only when the active quality preset enables bloom (`High`).
+- `FBXLoader` is no longer a static import.
+- Mission 01 game mode/manager load after the title screen is shown.
+- `base: './'` is preserved. Vendor split keeps core `three` and Rapier in named chunks; Three addons stay out of the initial vendor chunk.
+
+**Bundle sizes (production `npm run build`):**
+
+| Chunk | Before raw / gzip | After raw / gzip |
+|---|---|---|
+| Initial main JS | 5,413,143 B / 1,958,438 B (`index-*.js` monolith) | `index` 329,568 / 93,201 + `three` 600,192 / 146,312 |
+| Rapier WASM physics | included in monolith | async `rapier` 4,332,586 / 1,651,124 |
+| PostFX | included in monolith | async `PostFX` 80,546 / 43,030 (High only) |
+| FBXLoader | included in monolith | async `FBXLoader` 50,228 / 16,352 (only if an FBX is requested) |
+| Mission 01 | included in monolith | async `Mission01GameMode` 8,005 / 2,701 + `Mission01Manager` 14,919 / 4,879 |
+
+Initial JS dropped from one 5.41 MB file to about 0.93 MB raw / 0.24 MB gzip before Rapier, Mission 01, and PostFX.
+
+**Verification:** `npm test` 34/34, `npx tsc --noEmit` clean, `npm run build` clean. Production preview loaded `index` + `three` first; Rapier and Mission 01 arrived asynchronously. Balanced gameplay reported `postEnabled: false` and did not request the PostFX chunk.
+
+### 2. Deduplicate identical image assets
+
+**Affected files:** deleted `public/assets/civilians/*` and `public/assets/intruders/*` (15 byte-identical copies, 3,887,914 B / 3.71 MB). Canonical files remain under `public/assets/characters/`.
+
+**Risk evaluation:** Low. Runtime code already referenced `./assets/characters/...`. No unique character, weapon, vehicle, or environment asset was removed or recompressed.
+
+**Implementation:** Confirmed each duplicate hashed identically to a `characters/` file, then removed the unused copies. No code path referenced the deleted folders.
+
+**Verification:** zero remaining image hash collisions. Preview HEAD checks returned 200 for all 98 remaining PNG/WEBP/JPG/GLB files. Smoke requests never hit `/civilians/` or `/intruders/`. Guard, civilian, and weapon textures loaded at 200.
+
+### 3. Reconcile `ASSET_LICENSES.md`
+
+**Affected files:** `ASSET_LICENSES.md`
+
+**Risk evaluation:** Low. Documentation only. The previous audit listed Mint character GLBs and texture-set folders that are not shipped, and omitted Creative Director character/weapon art plus several on-disk textures.
+
+**Implementation:** Rewrote the audit so every file currently under `public/assets/` has a canonical path, license, commercial-use flag, and attribution status. Unshipped Mint character GLBs are listed separately as not present in the repo.
+
+**Verification:** unit test asserts every `public/assets` file path appears in `ASSET_LICENSES.md`.
+
+### 4. Tests and gameplay verification
+
+**Affected files:** `src/__tests__/phase2Assets.test.ts`
+
+**Verification results:**
+- `npm test`: 9 files, 34 tests, all passing
+- `npx tsc --noEmit`: zero errors
+- `npm run build`: succeeded; `dist/index.html` still uses `./assets/...`
+- Production preview smoke on `/?debug=1`: title rendered, zero console errors, zero 404s, 23/23 catalog loads, 20/20 Mint models, Rapier ready with 132 colliders, daytime clear free roam, HUD/camera intact, WASD moved the player (`z` 8 → 7.49), Escape paused
+- Existing gameplay functionality verified intact after the split and asset cleanup

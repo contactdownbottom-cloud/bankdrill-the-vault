@@ -1,10 +1,11 @@
-import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { AABB } from '../core/types';
 import { resolveCollisions } from '../world/World';
 
+type RapierModule = typeof import('@dimforge/rapier3d-compat').default;
+
 interface CapsuleBody {
-  collider: RAPIER.Collider;
+  collider: InstanceType<RapierModule['Collider']>;
   radius: number;
   height: number;
 }
@@ -13,13 +14,14 @@ export class PhysicsWorld {
   ready = false;
   backend: 'rapier' | 'aabb' = 'aabb';
   colliderCount = 0;
-  private rapier: typeof RAPIER | null = null;
-  private world: RAPIER.World | null = null;
-  private controller: RAPIER.KinematicCharacterController | null = null;
+  private rapier: RapierModule | null = null;
+  private world: InstanceType<RapierModule['World']> | null = null;
+  private controller: InstanceType<RapierModule['KinematicCharacterController']> | null = null;
   private capsules = new Map<string, CapsuleBody>();
 
   async init(colliders: AABB[]): Promise<void> {
     try {
+      const RAPIER = (await import('@dimforge/rapier3d-compat')).default;
       await RAPIER.init();
       this.rapier = RAPIER;
       this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });

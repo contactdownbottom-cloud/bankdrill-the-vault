@@ -33,18 +33,36 @@ if (debugEnabled) {
     }),
   };
   (window as unknown as { bankdrillMission01: unknown }).bankdrillMission01 = {
-    start: () => {
+    start: async () => {
+      await game.ensureMission01();
       game.ui.handlers.onStartMission(1);
     },
-    skipToSelect: () => game.mission01.debugSkipToSelect(),
-    skipToGameplay: () => game.mission01.debugSkipToGameplay({ character: game.save.selectedCharacter, mode: game.mode }),
-    succeed: () => game.mission01.debugSucceed(),
-    fail: () => game.mission01.debugFail(),
+    skipToSelect: async () => {
+      await game.ensureMission01();
+      game.mission01?.debugSkipToSelect();
+    },
+    skipToGameplay: async () => {
+      await game.ensureMission01();
+      game.mission01?.debugSkipToGameplay({ character: game.save.selectedCharacter, mode: game.mode });
+    },
+    succeed: async () => {
+      await game.ensureMission01();
+      game.mission01?.debugSucceed();
+    },
+    fail: async () => {
+      await game.ensureMission01();
+      game.mission01?.debugFail();
+    },
     state: () => ({
-      phase: game.mission01.phase,
-      step: game.mission01.cinematic.step,
-      hud: game.mission01.inGameplay || game.mission01.phase === 'success' || game.mission01.phase === 'failure' ? game.mission01Manager.hud() : null,
-      debrief: game.mission01.debrief,
+      phase: game.mission01?.phase ?? 'idle',
+      step: game.mission01?.cinematic.step ?? 0,
+      hud:
+        game.mission01 &&
+        game.mission01Manager &&
+        (game.mission01.inGameplay || game.mission01.phase === 'success' || game.mission01.phase === 'failure')
+          ? game.mission01Manager.hud()
+          : null,
+      debrief: game.mission01?.debrief ?? null,
       currency: game.save.currency,
       unlocked: game.save.campaignUnlocked,
       rank: game.save.missionRanks.m1 ?? null,
