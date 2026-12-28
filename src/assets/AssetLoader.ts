@@ -17,11 +17,9 @@ export interface ModelLoadResult {
 }
 
 export const MODEL_CATALOG: ModelRequest[] = [
-  { id: 'guardOne', urls: ['./assets/models/guard-one.glb', './assets/models/guard-one.fbx'] },
-  { id: 'guardTwo', urls: ['./assets/models/guard-two.glb', './assets/models/guard-two.fbx'] },
-  { id: 'suv', urls: ['./assets/models/vehicles/armored-black-suv.glb', './assets/models/armored-suv.glb', './assets/models/armored-suv.fbx'] },
-  { id: 'hq', urls: ['./assets/models/downtown/neoclassical-bank-building.glb', './assets/models/bankdrill-hq.glb', './assets/models/bankdrill-hq.fbx'] },
-  { id: 'downtown', urls: ['./assets/models/downtown/modern-office-skyscraper.glb', './assets/models/downtown-rochester.glb'] },
+  { id: 'suv', urls: ['./assets/models/vehicles/armored-black-suv.glb'] },
+  { id: 'hq', urls: ['./assets/models/downtown/neoclassical-bank-building.glb'] },
+  { id: 'downtown', urls: ['./assets/models/downtown/modern-office-skyscraper.glb'] },
   ...MINT_MODEL_CATALOG,
 ];
 
@@ -31,6 +29,19 @@ function formatOf(url: string): ModelLoadResult['format'] {
   if (lower.endsWith('.gltf')) return 'gltf';
   if (lower.endsWith('.fbx')) return 'fbx';
   return null;
+}
+
+export async function probeModelUrl(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, { method: 'HEAD' });
+    if (res.status === 405 || res.status === 501) return true;
+    if (!res.ok) return false;
+    const type = (res.headers.get('content-type') || '').toLowerCase();
+    if (type.includes('text/html')) return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export class AssetLoader {
@@ -67,7 +78,7 @@ export class AssetLoader {
     let lastError = 'No authored model is present for this slot';
     for (const url of request.urls) {
       try {
-        if (!(await this.urlLooksLikeModel(url))) {
+        if (!(await probeModelUrl(url))) {
           lastError = `Missing ${url}`;
           continue;
         }
@@ -94,24 +105,6 @@ export class AssetLoader {
       },
       group: null,
     };
-  }
-
-  private async urlLooksLikeModel(url: string): Promise<boolean> {
-    try {
-      const res = await fetch(url, { method: 'GET', headers: { Range: 'bytes=0-15' } });
-      if (!res.ok && res.status !== 206) return false;
-      const type = (res.headers.get('content-type') || '').toLowerCase();
-      if (type.includes('text/html')) return false;
-      const buf = await res.arrayBuffer();
-      if (buf.byteLength < 4) return false;
-      const bytes = new Uint8Array(buf);
-      const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
-      if (magic === 'glTF') return true;
-      if (url.toLowerCase().endsWith('.fbx')) return bytes[0] !== 0x3c;
-      return !type.includes('text/html');
-    } catch {
-      return false;
-    }
   }
 
   async preloadCatalog(catalog: ModelRequest[] = MODEL_CATALOG): Promise<ModelLoadResult[]> {

@@ -33,6 +33,7 @@ import { InventoryScreen } from './InventoryScreen';
 import { renderMissionResult } from './ResultsScreen';
 import { loadCameraSettings, type BankdrillCameraSettings } from '../game/BankdrillCameraSystem';
 import { campaignProgress, characterRole, maxArmor, maxHealth, type MissionResult } from '../core/Progression';
+import { escapeHtml } from './escapeHtml';
 
 function normalizeUiPreset(preset: GraphicsPreset): GraphicsPreset {
   if (preset === 'performance' || preset === 'medium') return 'performance';
@@ -585,10 +586,10 @@ export class UI {
     const progress = campaignProgress(this.save);
     (this.root.querySelector('#campaign-complete-body') as HTMLElement).innerHTML = `
       <div class="debrief-grid">
-        <div><div class="stat-label">Missions Cleared</div><div class="stat-value">${progress.completed} / ${progress.total}</div></div>
-        <div><div class="stat-label">Career Score</div><div class="stat-value">${progress.bestScore}</div></div>
-        <div><div class="stat-label">Currency</div><div class="stat-value">$${this.save.currency}</div></div>
-        <div><div class="stat-label">Operative</div><div class="stat-value">${CHARACTER_ASSETS[this.save.selectedCharacter].name}</div></div>
+        <div><div class="stat-label">Missions Cleared</div><div class="stat-value">${escapeHtml(progress.completed)} / ${escapeHtml(progress.total)}</div></div>
+        <div><div class="stat-label">Career Score</div><div class="stat-value">${escapeHtml(progress.bestScore)}</div></div>
+        <div><div class="stat-label">Currency</div><div class="stat-value">$${escapeHtml(this.save.currency)}</div></div>
+        <div><div class="stat-label">Operative</div><div class="stat-value">${escapeHtml(CHARACTER_ASSETS[this.save.selectedCharacter].name)}</div></div>
       </div>
     `;
   }
@@ -614,29 +615,29 @@ export class UI {
         `Headquarters secured. Rank ${debrief.rank}. Currency +$${debrief.currencyAwarded}.`;
       (this.root.querySelector('#debrief-body') as HTMLElement).innerHTML = `
         <div class="debrief-grid">
-          <div><div class="stat-label">Mission Score</div><div class="stat-value" id="debrief-score">${debrief.score}</div></div>
-          <div><div class="stat-label">Mission Rank</div><div class="stat-value" id="debrief-rank">${debrief.rank}</div></div>
-          <div><div class="stat-label">Player Currency</div><div class="stat-value" id="debrief-cash">$${debrief.currencyTotal}</div></div>
-          <div><div class="stat-label">Rescued Civilians</div><div class="stat-value" id="debrief-civs">${debrief.civiliansRescued} / ${debrief.civilianTotal}</div></div>
-          <div><div class="stat-label">Recovered Treasure</div><div class="stat-value" id="debrief-treasure">${debrief.treasureRecovered} / ${debrief.treasureTotal}</div></div>
+          <div><div class="stat-label">Mission Score</div><div class="stat-value" id="debrief-score">${escapeHtml(debrief.score)}</div></div>
+          <div><div class="stat-label">Mission Rank</div><div class="stat-value" id="debrief-rank">${escapeHtml(debrief.rank)}</div></div>
+          <div><div class="stat-label">Player Currency</div><div class="stat-value" id="debrief-cash">$${escapeHtml(debrief.currencyTotal)}</div></div>
+          <div><div class="stat-label">Rescued Civilians</div><div class="stat-value" id="debrief-civs">${escapeHtml(debrief.civiliansRescued)} / ${escapeHtml(debrief.civilianTotal)}</div></div>
+          <div><div class="stat-label">Recovered Treasure</div><div class="stat-value" id="debrief-treasure">${escapeHtml(debrief.treasureRecovered)} / ${escapeHtml(debrief.treasureTotal)}</div></div>
         </div>
         <div class="debrief-cast">
           <div>
             <div class="stat-label">Intruders Neutralized</div>
             <div class="debrief-portraits">
-              ${INTRUDER_DEFS.map((d) => `<figure><img src="${INTRUDER_FULL[d.id]}" alt="${d.name}" /><figcaption>${d.name}<span>${d.role}</span></figcaption></figure>`).join('')}
+              ${INTRUDER_DEFS.map((d) => `<figure><img src="${escapeHtml(INTRUDER_FULL[d.id])}" alt="${escapeHtml(d.name)}" /><figcaption>${escapeHtml(d.name)}<span>${escapeHtml(d.role)}</span></figcaption></figure>`).join('')}
             </div>
           </div>
           <div>
             <div class="stat-label">Civilian Rescue</div>
-            <img class="debrief-lineup" src="${CIVILIAN_PORTRAITS.lineup}" alt="Male Banker and Female VIP Client" />
+            <img class="debrief-lineup" src="${escapeHtml(CIVILIAN_PORTRAITS.lineup)}" alt="Male Banker and Female VIP Client" />
             <div class="debrief-portraits civilians">
-              ${CIVILIAN_CAST.map((c) => `<figure><img src="${c.full}" alt="${c.name}" /><figcaption>${c.name}</figcaption></figure>`).join('')}
+              ${CIVILIAN_CAST.map((c) => `<figure><img src="${escapeHtml(c.full)}" alt="${escapeHtml(c.name)}" /><figcaption>${escapeHtml(c.name)}</figcaption></figure>`).join('')}
             </div>
           </div>
         </div>
         <ul class="debrief-lines">
-          ${debrief.lines.map((line) => `<li><span>${line.label}</span><strong>${line.value}</strong></li>`).join('')}
+          ${debrief.lines.map((line) => `<li><span>${escapeHtml(line.label)}</span><strong>${escapeHtml(line.value)}</strong></li>`).join('')}
         </ul>
         <p class="muted">Bonus — Save every civilian: ${debrief.bonusCivilians ? 'Awarded' : 'Missed'} · Complete within 5 minutes: ${debrief.bonusSpeed ? 'Awarded' : 'Missed'}</p>
         <p class="muted">${debrief.unlockedMission02 ? 'Mission 02 unlocked.' : ''}</p>
@@ -682,10 +683,10 @@ export class UI {
         const pct = Math.max(0, (i.health / i.maxHealth) * 100);
         const down = i.status === 'stopped' || i.health <= 0;
         return `<div class="intruder-row ${down ? 'neutralized' : ''}">
-          <img src="${INTRUDER_PORTRAITS[i.id]}" alt="${i.name}" />
+          <img src="${escapeHtml(INTRUDER_PORTRAITS[i.id])}" alt="${escapeHtml(i.name)}" />
           <div>
-            <div class="intruder-meta"><strong>${i.name}</strong><span>${i.role}</span><em>${down ? 'Neutralized' : i.status}</em></div>
-            <div class="bar hp"><span style="width:${pct}%"></span></div>
+            <div class="intruder-meta"><strong>${escapeHtml(i.name)}</strong><span>${escapeHtml(i.role)}</span><em>${down ? 'Neutralized' : escapeHtml(i.status)}</em></div>
+            <div class="bar hp"><span style="width:${escapeHtml(pct)}%"></span></div>
           </div>
         </div>`;
       })
@@ -693,7 +694,7 @@ export class UI {
     (this.root.querySelector('#hud-m1-civ-tracker') as HTMLElement).innerHTML = hud.civilians
       .map((c) => {
         const state = c.evacuated ? 'Evacuated' : c.rescued ? 'Escorting' : 'Waiting';
-        return `<div class="civ-row ${c.evacuated ? 'safe' : ''}"><img src="${civilianPortraitFor(c.id)}" alt="${c.name}" /><span>${c.name}</span><em>${state}</em></div>`;
+        return `<div class="civ-row ${c.evacuated ? 'safe' : ''}"><img src="${escapeHtml(civilianPortraitFor(c.id))}" alt="${escapeHtml(c.name)}" /><span>${escapeHtml(c.name)}</span><em>${escapeHtml(state)}</em></div>`;
       })
       .join('');
   }
@@ -866,10 +867,10 @@ export class UI {
     if (!el) return;
     const progress = campaignProgress(this.save);
     el.innerHTML = `
-      <div><span>Campaign</span><strong>${progress.completed} / ${progress.total}</strong></div>
-      <div><span>Unlocked</span><strong>Mission ${String(progress.unlocked).padStart(2, '0')}</strong></div>
-      <div><span>Currency</span><strong>$${this.save.currency}</strong></div>
-      <div><span>Operative</span><strong>${CHARACTER_ASSETS[this.save.selectedCharacter].name}</strong></div>
+      <div><span>Campaign</span><strong>${escapeHtml(progress.completed)} / ${escapeHtml(progress.total)}</strong></div>
+      <div><span>Unlocked</span><strong>Mission ${escapeHtml(String(progress.unlocked).padStart(2, '0'))}</strong></div>
+      <div><span>Currency</span><strong>$${escapeHtml(this.save.currency)}</strong></div>
+      <div><span>Operative</span><strong>${escapeHtml(CHARACTER_ASSETS[this.save.selectedCharacter].name)}</strong></div>
     `;
   }
 
@@ -879,27 +880,27 @@ export class UI {
     const progress = campaignProgress(this.save);
     el.innerHTML = `
       <div class="debrief-grid">
-        <div><div class="stat-label">Completion</div><div class="stat-value">${progress.percent}%</div></div>
-        <div><div class="stat-label">Missions Cleared</div><div class="stat-value">${progress.completed} / ${progress.total}</div></div>
-        <div><div class="stat-label">Career Score</div><div class="stat-value">${progress.bestScore}</div></div>
-        <div><div class="stat-label">Currency</div><div class="stat-value">$${this.save.currency}</div></div>
-        <div><div class="stat-label">Max Health</div><div class="stat-value">${maxHealth(this.save)}</div></div>
-        <div><div class="stat-label">Max Armor</div><div class="stat-value">${maxArmor(this.save)}</div></div>
+        <div><div class="stat-label">Completion</div><div class="stat-value">${escapeHtml(progress.percent)}%</div></div>
+        <div><div class="stat-label">Missions Cleared</div><div class="stat-value">${escapeHtml(progress.completed)} / ${escapeHtml(progress.total)}</div></div>
+        <div><div class="stat-label">Career Score</div><div class="stat-value">${escapeHtml(progress.bestScore)}</div></div>
+        <div><div class="stat-label">Currency</div><div class="stat-value">$${escapeHtml(this.save.currency)}</div></div>
+        <div><div class="stat-label">Max Health</div><div class="stat-value">${escapeHtml(maxHealth(this.save))}</div></div>
+        <div><div class="stat-label">Max Armor</div><div class="stat-value">${escapeHtml(maxArmor(this.save))}</div></div>
       </div>
-      <div class="progress-bar"><span style="width:${progress.percent}%"></span></div>
+      <div class="progress-bar"><span style="width:${escapeHtml(progress.percent)}%"></span></div>
       <div class="mission-grid progress-grid">
         ${MISSIONS.map((m, i) => {
           const done = this.save.campaignCompleted.includes(m.id);
           const locked = m.id > this.save.campaignUnlocked;
           return `<div class="mission-card ${locked ? 'locked' : ''} ${done ? 'done' : ''}">
-            <div class="stat-label">Mission ${String(m.id).padStart(2, '0')}</div>
-            <h3>${m.title}</h3>
-            <p class="muted">${m.location}</p>
-            <div class="char-stats">${locked ? 'LOCKED' : done ? `CLEARED · Rank ${progress.ranks[i]} · Best ${this.save.scores[m.key] ?? 0}` : 'AVAILABLE'}</div>
+            <div class="stat-label">Mission ${escapeHtml(String(m.id).padStart(2, '0'))}</div>
+            <h3>${escapeHtml(m.title)}</h3>
+            <p class="muted">${escapeHtml(m.location)}</p>
+            <div class="char-stats">${locked ? 'LOCKED' : done ? `CLEARED · Rank ${escapeHtml(progress.ranks[i])} · Best ${escapeHtml(this.save.scores[m.key] ?? 0)}` : 'AVAILABLE'}</div>
           </div>`;
         }).join('')}
       </div>
-      <p class="muted">Achievements: ${this.save.achievements.length ? this.save.achievements.join(', ') : 'None yet'}</p>
+      <p class="muted">Achievements: ${this.save.achievements.length ? this.save.achievements.map((id) => escapeHtml(id)).join(', ') : 'None yet'}</p>
     `;
   }
 
@@ -1007,10 +1008,10 @@ export class UI {
       card.className = `mission-card ${locked ? 'locked' : ''} ${done ? 'done' : ''} ${m.id === this.selectedMission ? 'selected' : ''}`;
       card.disabled = locked;
       card.innerHTML = `
-        <div class="stat-label">Mission ${String(m.id).padStart(2, '0')}</div>
-        <h3>${m.title}</h3>
-        <p class="muted">${m.location}</p>
-        <div class="char-stats">${locked ? 'LOCKED' : done ? `CLEARED · Rank ${this.save.missionRanks[m.key] ?? 'C'}` : 'READY'}</div>
+        <div class="stat-label">Mission ${escapeHtml(String(m.id).padStart(2, '0'))}</div>
+        <h3>${escapeHtml(m.title)}</h3>
+        <p class="muted">${escapeHtml(m.location)}</p>
+        <div class="char-stats">${locked ? 'LOCKED' : done ? `CLEARED · Rank ${escapeHtml(this.save.missionRanks[m.key] ?? 'C')}` : 'READY'}</div>
       `;
       card.addEventListener('click', () => {
         if (locked) return;
@@ -1028,12 +1029,12 @@ export class UI {
     (this.root.querySelector('#briefing-kicker') as HTMLElement).textContent = `Mission ${String(m.id).padStart(2, '0')} · ${m.location}`;
     (this.root.querySelector('#briefing-title') as HTMLElement).textContent = m.title;
     (this.root.querySelector('#briefing-text') as HTMLElement).textContent = m.briefing;
-    (this.root.querySelector('#briefing-objectives') as HTMLElement).innerHTML = m.objectives.map((o) => `<li>${o}</li>`).join('');
+    (this.root.querySelector('#briefing-objectives') as HTMLElement).innerHTML = m.objectives.map((o) => `<li>${escapeHtml(o)}</li>`).join('');
     (this.root.querySelector('#briefing-stats') as HTMLElement).innerHTML = `
-      <div><div class="stat-label">Time Limit</div><div class="stat-value">${Math.floor(m.timeLimit / 60)}:${String(m.timeLimit % 60).padStart(2, '0')}</div></div>
-      <div><div class="stat-label">Best Score</div><div class="stat-value">${this.save.scores[m.key] ?? 0}</div></div>
-      <div><div class="stat-label">Best Rank</div><div class="stat-value">${this.save.missionRanks[m.key] ?? '—'}</div></div>
-      <div><div class="stat-label">Operative</div><div class="stat-value">${CHARACTER_ASSETS[this.save.selectedCharacter].name}</div></div>
+      <div><div class="stat-label">Time Limit</div><div class="stat-value">${escapeHtml(Math.floor(m.timeLimit / 60))}:${escapeHtml(String(m.timeLimit % 60).padStart(2, '0'))}</div></div>
+      <div><div class="stat-label">Best Score</div><div class="stat-value">${escapeHtml(this.save.scores[m.key] ?? 0)}</div></div>
+      <div><div class="stat-label">Best Rank</div><div class="stat-value">${escapeHtml(this.save.missionRanks[m.key] ?? '—')}</div></div>
+      <div><div class="stat-label">Operative</div><div class="stat-value">${escapeHtml(CHARACTER_ASSETS[this.save.selectedCharacter].name)}</div></div>
     `;
     const launch = this.root.querySelector('[data-act="launch-mission"]') as HTMLButtonElement | null;
     if (launch) launch.disabled = m.id > this.save.campaignUnlocked;
@@ -1049,16 +1050,16 @@ export class UI {
         ${characterPicture(id, 'full', 'armory-full')}
         <div class="armory-copy">
           ${characterPicture(id, 'portrait', 'armory-portrait')}
-          <h3>${CHARACTER_ASSETS[id].name}</h3>
-          <p class="muted">${characterRole(id)} Official render. Optional balaclava remains available in the loadout.</p>
+          <h3>${escapeHtml(CHARACTER_ASSETS[id].name)}</h3>
+          <p class="muted">${escapeHtml(characterRole(id))} Official render. Optional balaclava remains available in the loadout.</p>
         </div>
       `;
     }
     grid.innerHTML = `
       <label>Primary</label>
-      <select id="arm-primary">${WEAPON_ORDER.map((w) => `<option value="${w}" ${load.primary === w ? 'selected' : ''}>${WEAPONS[w].name}</option>`).join('')}</select>
+      <select id="arm-primary">${WEAPON_ORDER.map((w) => `<option value="${escapeHtml(w)}" ${load.primary === w ? 'selected' : ''}>${escapeHtml(WEAPONS[w].name)}</option>`).join('')}</select>
       <label>Secondary</label>
-      <select id="arm-secondary">${WEAPON_ORDER.map((w) => `<option value="${w}" ${load.secondary === w ? 'selected' : ''}>${WEAPONS[w].name}</option>`).join('')}</select>
+      <select id="arm-secondary">${WEAPON_ORDER.map((w) => `<option value="${escapeHtml(w)}" ${load.secondary === w ? 'selected' : ''}>${escapeHtml(WEAPONS[w].name)}</option>`).join('')}</select>
       <label>Balaclava</label>
       <input id="arm-mask" type="checkbox" ${load.maskOn ? 'checked' : ''} />
     `;
@@ -1067,9 +1068,9 @@ export class UI {
       weapons.innerHTML = WEAPON_ORDER.map((w) => {
         const art = weaponImage(w, 'weapon-card-art');
         const selected = load.primary === w || load.secondary === w;
-        return `<button class="weapon-card ${selected ? 'selected' : ''}" data-weapon="${w}" type="button">
-          <div class="weapon-card-frame">${art || `<span class="weapon-fallback">${WEAPONS[w].name}</span>`}</div>
-          <strong>${WEAPONS[w].name}</strong>
+        return `<button class="weapon-card ${selected ? 'selected' : ''}" data-weapon="${escapeHtml(w)}" type="button">
+          <div class="weapon-card-frame">${art || `<span class="weapon-fallback">${escapeHtml(WEAPONS[w].name)}</span>`}</div>
+          <strong>${escapeHtml(WEAPONS[w].name)}</strong>
           <span>${load.primary === w ? 'Primary' : load.secondary === w ? 'Secondary' : 'Armory'}</span>
         </button>`;
       }).join('');
@@ -1082,19 +1083,19 @@ export class UI {
     if (stances) {
       const asset = CHARACTER_ASSETS[id];
       stances.innerHTML = `
-        <div class="stat-label">${asset.name} · Combat Stances & Action Sheet</div>
+        <div class="stat-label">${escapeHtml(asset.name)} · Combat Stances & Action Sheet</div>
         <div class="action-preview">
           <div class="stat-label">Playable action preview</div>
           <div class="action-chip-row">
-            ${ACTION_PREVIEWS.map((action) => `<button class="menu-btn action-chip" data-action-preview="${action.id}" type="button">${action.label}</button>`).join('')}
+            ${ACTION_PREVIEWS.map((action) => `<button class="menu-btn action-chip" data-action-preview="${escapeHtml(action.id)}" type="button">${escapeHtml(action.label)}</button>`).join('')}
           </div>
           <p class="muted" id="action-preview-copy">Select an action to pose the 3D operative and highlight the matching Armory sheet. These same actions play in third-person gameplay.</p>
         </div>
-        <figure data-sheet="apose"><img src="${asset.apose}" alt="${asset.name} approved A-pose" /><figcaption>Approved A-pose</figcaption></figure>
-        <figure data-sheet="combat"><img src="${asset.combat}" alt="${asset.name} combat stances" /><figcaption>Combat stances</figcaption></figure>
-        <figure data-sheet="actions"><img src="${asset.actions}" alt="${asset.name} action sheet" /><figcaption>Action sheet</figcaption></figure>
-        <figure class="sheet-wide" data-sheet="actionsAlt"><img src="${asset.actionsAlt}" alt="${asset.name} extra tactical actions" /><figcaption>Extra tactical actions</figcaption></figure>
-        <figure data-sheet="locomotion"><img src="${asset.locomotion}" alt="${asset.name} locomotion" /><figcaption>Locomotion</figcaption></figure>
+        <figure data-sheet="apose"><img src="${escapeHtml(asset.apose)}" alt="${escapeHtml(asset.name)} approved A-pose" /><figcaption>Approved A-pose</figcaption></figure>
+        <figure data-sheet="combat"><img src="${escapeHtml(asset.combat)}" alt="${escapeHtml(asset.name)} combat stances" /><figcaption>Combat stances</figcaption></figure>
+        <figure data-sheet="actions"><img src="${escapeHtml(asset.actions)}" alt="${escapeHtml(asset.name)} action sheet" /><figcaption>Action sheet</figcaption></figure>
+        <figure class="sheet-wide" data-sheet="actionsAlt"><img src="${escapeHtml(asset.actionsAlt)}" alt="${escapeHtml(asset.name)} extra tactical actions" /><figcaption>Extra tactical actions</figcaption></figure>
+        <figure data-sheet="locomotion"><img src="${escapeHtml(asset.locomotion)}" alt="${escapeHtml(asset.name)} locomotion" /><figcaption>Locomotion</figcaption></figure>
       `;
       const preview = stances.querySelector('.action-preview');
       if (preview && canvas) preview.appendChild(canvas);
@@ -1143,10 +1144,10 @@ export class UI {
     if (!grid) return;
     const selected = this.save.freeRoamCharacter;
     grid.innerHTML = FREE_ROAM_CAST.map((entry) => `
-      <button class="card roam-card ${entry.id === selected ? 'selected' : ''}" data-roam-char="${entry.id}" type="button">
+      <button class="card roam-card ${entry.id === selected ? 'selected' : ''}" data-roam-char="${escapeHtml(entry.id)}" type="button">
         <div class="card-art">${playablePicture(entry.id, 'full', 'card-hero')}</div>
-        <h3>${entry.name}</h3>
-        <p class="muted">${entry.role}</p>
+        <h3>${escapeHtml(entry.name)}</h3>
+        <p class="muted">${escapeHtml(entry.role)}</p>
       </button>
     `).join('');
     grid.querySelectorAll('[data-roam-char]').forEach((el) => {
@@ -1166,30 +1167,30 @@ export class UI {
     grid.innerHTML = `
       <label>Graphics</label>
       <select id="set-preset">
-        ${(['performance', 'balanced', 'high'] as GraphicsPreset[]).map((p) => `<option value="${p}" ${normalizeUiPreset(g.preset) === p ? 'selected' : ''}>${p}</option>`).join('')}
+        ${(['performance', 'balanced', 'high'] as GraphicsPreset[]).map((p) => `<option value="${escapeHtml(p)}" ${normalizeUiPreset(g.preset) === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
       </select>
       <label>Look Sensitivity</label>
-      <input id="set-look" type="range" min="0.3" max="2.2" step="0.05" value="${c.lookSensitivity}" />
+      <input id="set-look" type="range" min="0.3" max="2.2" step="0.05" value="${escapeHtml(c.lookSensitivity)}" />
       <label>Aim Sensitivity</label>
-      <input id="set-aim" type="range" min="0.2" max="1.6" step="0.05" value="${c.aimSensitivity}" />
+      <input id="set-aim" type="range" min="0.2" max="1.6" step="0.05" value="${escapeHtml(c.aimSensitivity)}" />
       <label>Deadzone</label>
-      <input id="set-dead" type="range" min="0.05" max="0.4" step="0.01" value="${c.deadzone}" />
+      <input id="set-dead" type="range" min="0.05" max="0.4" step="0.01" value="${escapeHtml(c.deadzone)}" />
       <label>Invert Y</label>
       <input id="set-inv" type="checkbox" ${c.invertY ? 'checked' : ''} />
       <label>Vibration</label>
       <input id="set-vib" type="checkbox" ${c.vibration ? 'checked' : ''} />
       <label>Master Volume</label>
-      <input id="set-master" type="range" min="0" max="1" step="0.01" value="${a.master}" />
+      <input id="set-master" type="range" min="0" max="1" step="0.01" value="${escapeHtml(a.master)}" />
       <label>SFX Volume</label>
-      <input id="set-sfx" type="range" min="0" max="1" step="0.01" value="${a.sfx}" />
+      <input id="set-sfx" type="range" min="0" max="1" step="0.01" value="${escapeHtml(a.sfx)}" />
       <label>Music Volume</label>
-      <input id="set-music" type="range" min="0" max="1" step="0.01" value="${a.music}" />
+      <input id="set-music" type="range" min="0" max="1" step="0.01" value="${escapeHtml(a.music)}" />
       <label>Weather</label>
       <select id="set-weather">
-        ${(['clear', 'rain', 'storm', 'fog'] as WeatherKind[]).map((w) => `<option value="${w}" ${this.save.weather === w ? 'selected' : ''}>${w}</option>`).join('')}
+        ${(['clear', 'rain', 'storm', 'fog'] as WeatherKind[]).map((w) => `<option value="${escapeHtml(w)}" ${this.save.weather === w ? 'selected' : ''}>${escapeHtml(w)}</option>`).join('')}
       </select>
       <label>Time of Day</label>
-      <input id="set-time" type="range" min="0" max="1" step="0.01" value="${this.save.timeOfDay}" />
+      <input id="set-time" type="range" min="0" max="1" step="0.01" value="${escapeHtml(this.save.timeOfDay)}" />
       <label>Streaming Readout</label>
       <input id="set-perf" type="checkbox" ${g.showPerf ? 'checked' : ''} />
       <label>Jump Remap</label>
@@ -1232,9 +1233,9 @@ export class UI {
       <div class="brand">Tactical Briefing · Four Intruders</div>
       <div class="cine-intruder-grid">
         ${INTRUDER_DEFS.map((d) => `<article>
-          <img src="${INTRUDER_FULL[d.id]}" alt="${d.name}" />
-          <h3>${d.name}</h3>
-          <p>${d.role}</p>
+          <img src="${escapeHtml(INTRUDER_FULL[d.id])}" alt="${escapeHtml(d.name)}" />
+          <h3>${escapeHtml(d.name)}</h3>
+          <p>${escapeHtml(d.role)}</p>
         </article>`).join('')}
       </div>
     `;
@@ -1245,15 +1246,15 @@ export class UI {
     if (!host) return;
     host.innerHTML = `
       <div class="brand">Civilian Cast · Headquarters Staff</div>
-      <img class="cine-lineup" src="${CIVILIAN_PORTRAITS.lineup}" alt="Male Banker and Female VIP Client A-pose lineup" />
+      <img class="cine-lineup" src="${escapeHtml(CIVILIAN_PORTRAITS.lineup)}" alt="Male Banker and Female VIP Client A-pose lineup" />
       <div class="cine-civilian-grid">
         <article>
-          <img src="${CIVILIAN_PORTRAITS.manFull}" alt="Male Banker" />
+          <img src="${escapeHtml(CIVILIAN_PORTRAITS.manFull)}" alt="Male Banker" />
           <h3>Male Banker</h3>
           <p>Headquarters staff</p>
         </article>
         <article>
-          <img src="${CIVILIAN_PORTRAITS.womanFull}" alt="Female VIP Client" />
+          <img src="${escapeHtml(CIVILIAN_PORTRAITS.womanFull)}" alt="Female VIP Client" />
           <h3>Female VIP Client</h3>
           <p>Priority rescue</p>
         </article>
@@ -1277,7 +1278,7 @@ export class UI {
       el.style.left = `${positions[i][0]}px`;
       el.style.top = `${positions[i][1]}px`;
       const art = weaponImage(id, 'wheel-art');
-      el.innerHTML = `${art}<span>${WEAPONS[id].name}</span>`;
+      el.innerHTML = `${art}<span>${escapeHtml(WEAPONS[id].name)}</span>`;
       wheel.appendChild(el);
     });
   }

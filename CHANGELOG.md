@@ -1,0 +1,69 @@
+# Changelog
+
+All notable BANKDRILL: THE VAULT engineering changes are recorded here. Each Phase 1 item followed the 8-step change management discipline: identify affected files, evaluate risks, record the change, implement, run tests, fix errors, verify existing functionality, and document results.
+
+## Phase 1 — Test suite, CI, save/security hardening, AssetLoader fix
+
+Date: 2026-12-28  
+Branch: `cursor/phase1-tests-ci-hardening-3cbc`  
+Scope: review-only pull request. Not merged to `main`. Not deployed to production.
+
+### 1. Vitest unit test suite
+
+**Affected files:** `package.json`, `package-lock.json`, `vitest.config.ts`, `src/__tests__/*`
+
+**Risk evaluation:** Low. Dev-only tooling. `tsconfig.json` stays unchanged so `npm run build` (`tsc && vite build`) still typechecks `src`. Tests live under `src/__tests__/` and compile with the same strict settings.
+
+**Implementation:** Installed `vitest` and `happy-dom` as devDependencies. Added `"test": "vitest run"` and `"test:watch": "vitest"`. Covered Save, Progression, BankdrillCameraSystem, Mission01Score, MissionCountdown, AABB/collision helpers, HTML escaping, and AssetLoader catalog/HEAD probes.
+
+**Verification:** `npm test` — 8 files, 30 tests, all passing. `npx tsc --noEmit` — zero errors.
+
+### 2. Non-deploying PR CI workflow
+
+**Affected files:** `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`
+
+**Risk evaluation:** Low for CI (does not deploy). Deploy workflow change is limited to Node 20 → 22 and `npm install` → `npm ci`. GitHub Pages trigger, `base: './'`, and deploy steps stay intact. The next `main` deploy will use the lockfile install path.
+
+**Implementation:** Added `.github/workflows/ci.yml` on `pull_request` to `main` and `workflow_dispatch`. Runner: `ubuntu-latest`, Node 22 LTS, `npm ci`. Steps: `npx tsc --noEmit`, `npm test`, `npm run build`, advisory `npm audit --audit-level=high || true`. Updated `deploy.yml` only for Node 22 and `npm ci`.
+
+**Verification:** Local equivalents passed: `npx tsc --noEmit`, `npm test`, `npm run build`. CI will run on the pull request.
+
+### 3. Save, security, and `.gitignore` hardening
+
+**Affected files:** `src/core/Save.ts`, `src/ui/escapeHtml.ts`, `src/ui/UI.ts`, `src/ui/CameraSettingsMenu.ts`, `src/ui/InventoryScreen.ts`, `src/ui/ResultsScreen.ts`, `src/main.ts`, `.gitignore`
+
+**Risk evaluation:** Medium. Save sanitization can rewrite corrupt or out-of-range localStorage values to safe defaults. Valid v2 saves round-trip. Pre-v2 night defaults still migrate to daytime clear weather. Storage quota / private-mode failures now degrade instead of throwing. HTML escaping is applied to `innerHTML` interpolations; generated picture markup is left intact. Debug globals stay available in Vite dev and `?debug=1`. Production players no longer get cheat/teleport handles by default.
+
+**Implementation:**
+- `loadSave()` sanitizes types and bounds (currency, ranks, upgrades, graphics, controls, audio, weather, mission ids).
+- `localStorage.getItem` / `setItem` / `removeItem` are wrapped in `try/catch`.
+- Added tested `escapeHtml()` and applied it to dynamic `innerHTML` strings.
+- Gated `window.bankdrill`, `bankdrillCamera`, `bankdrillMission01`, `bankdrillUI`, `bankdrillDebug`, and `bankdrillRuntime` behind `import.meta.env.DEV || ?debug=1`.
+- Ignored `.env` and `.env.*`, keeping `!.env.example`.
+
+**Verification:** Save/escapeHtml unit tests passed. Production preview: normal URL left all six debug hooks `undefined`; `?debug=1` exposed them as objects. Title, inventory, camera settings, pause, and free roam UI rendered without raw escaped tags.
+
+### 4. AssetLoader double-download and dead guard probes
+
+**Affected files:** `src/assets/AssetLoader.ts`, `src/__tests__/AssetLoader.test.ts`
+
+**Risk evaluation:** Medium. Probe behavior changed from a Range GET that consumed the body to a HEAD check, then a single GLTF/FBX load. Catalog no longer lists nonexistent `guard-one` / `guard-two` GLB/FBX URLs. Guards continue to use the existing procedural/humanoid path. Mint dressing still calls `loadGroup()`, which hits the loader cache after preload.
+
+**Implementation:** Replaced the Range probe with `probeModelUrl()` (`HEAD`, reject non-OK and `text/html`). Removed the four missing guard model URLs and unused fallback URLs that are not in the shipped catalog. Kept the 20 Mint CC0 `.glb` entries.
+
+**Verification:** Vite preview HEAD on all 20 Mint models returned `200` + `model/gltf-binary`. Browser smoke: zero 404s, zero requests to `guard-one.glb` / `guard-two.glb` / matching FBX files. `bankdrillRuntime.assets()` reported 23/23 catalog loads. `mint()` reported 20 loaded, 0 failed, SUV and vault door applied.
+
+### 5. Change record
+
+**Affected files:** `CHANGELOG.md`
+
+**Risk evaluation:** None. Documentation only.
+
+**Verification results (local + production preview):**
+- `npm test`: 30/30 passed
+- `npx tsc --noEmit`: zero errors
+- `npm run build`: succeeded; `dist/index.html` uses `./assets/...` (`base: './'`)
+- Production preview smoke on `http://127.0.0.1:4173/` and `?debug=1`: zero console errors, zero 404s, daytime clear free roam, HUD/menus/pause intact, WASD moved the player (`z` 8 → 7.49) with `?debug=1`
+- Existing gameplay functionality verified intact: title flow, inventory/loadout, camera settings (first-person off by default), free roam, Rapier physics, Mint world dressing
+
+Existing campaign, combat, camera, and mission rules were not redesigned in this phase.

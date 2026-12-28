@@ -5,6 +5,7 @@ import {
   type BankdrillCameraSettings,
   type ShoulderSide,
 } from '../game/BankdrillCameraSystem';
+import { escapeHtml } from './escapeHtml';
 
 export interface CameraSettingsMenuHandlers {
   onChange: (settings: BankdrillCameraSettings, live: boolean) => void;
@@ -71,19 +72,19 @@ export class CameraSettingsMenu {
         <p class="muted">Distances are shown in Unreal-style centimeters. 1 Three.js meter = 100 cm. First-person stays off unless you enable it.</p>
         <div class="settings-grid camera-grid">
           <label>Camera Sensitivity</label>
-          <div class="slider-row"><input id="cam-sens" type="range" min="0.3" max="2.2" step="0.05" value="${s.sensitivity}" /><span id="cam-sens-val">${s.sensitivity.toFixed(2)}</span></div>
+          <div class="slider-row"><input id="cam-sens" type="range" min="0.3" max="2.2" step="0.05" value="${escapeHtml(s.sensitivity)}" /><span id="cam-sens-val">${escapeHtml(s.sensitivity.toFixed(2))}</span></div>
           <label>Camera Distance</label>
-          <div class="slider-row"><input id="cam-dist" type="range" min="220" max="500" step="5" value="${s.distanceCm}" /><span id="cam-dist-val">${s.distanceCm} cm</span></div>
+          <div class="slider-row"><input id="cam-dist" type="range" min="220" max="500" step="5" value="${escapeHtml(s.distanceCm)}" /><span id="cam-dist-val">${escapeHtml(s.distanceCm)} cm</span></div>
           <label>Camera Height</label>
-          <div class="slider-row"><input id="cam-height" type="range" min="30" max="110" step="1" value="${s.heightCm}" /><span id="cam-height-val">${s.heightCm} cm</span></div>
+          <div class="slider-row"><input id="cam-height" type="range" min="30" max="110" step="1" value="${escapeHtml(s.heightCm)}" /><span id="cam-height-val">${escapeHtml(s.heightCm)} cm</span></div>
           <label>Camera Field of View</label>
-          <div class="slider-row"><input id="cam-fov" type="range" min="70" max="110" step="1" value="${s.fov}" /><span id="cam-fov-val">${s.fov}°</span></div>
+          <div class="slider-row"><input id="cam-fov" type="range" min="70" max="110" step="1" value="${escapeHtml(s.fov)}" /><span id="cam-fov-val">${escapeHtml(s.fov)}°</span></div>
           <label>Camera Smoothing</label>
-          <div class="slider-row"><input id="cam-smooth" type="range" min="2" max="16" step="0.5" value="${s.smoothing}" /><span id="cam-smooth-val">${s.smoothing}</span></div>
+          <div class="slider-row"><input id="cam-smooth" type="range" min="2" max="16" step="0.5" value="${escapeHtml(s.smoothing)}" /><span id="cam-smooth-val">${escapeHtml(s.smoothing)}</span></div>
           <label>Aim Sensitivity</label>
-          <div class="slider-row"><input id="cam-aim-sens" type="range" min="0.2" max="1.6" step="0.05" value="${s.aimSensitivity}" /><span id="cam-aim-sens-val">${s.aimSensitivity.toFixed(2)}</span></div>
+          <div class="slider-row"><input id="cam-aim-sens" type="range" min="0.2" max="1.6" step="0.05" value="${escapeHtml(s.aimSensitivity)}" /><span id="cam-aim-sens-val">${escapeHtml(s.aimSensitivity.toFixed(2))}</span></div>
           <label>Aim Zoom / Aim FOV</label>
-          <div class="slider-row"><input id="cam-aim-fov" type="range" min="55" max="80" step="1" value="${s.aimFov}" /><span id="cam-aim-fov-val">${s.aimFov}°</span></div>
+          <div class="slider-row"><input id="cam-aim-fov" type="range" min="55" max="80" step="1" value="${escapeHtml(s.aimFov)}" /><span id="cam-aim-fov-val">${escapeHtml(s.aimFov)}°</span></div>
           <label>Shoulder Preference</label>
           <select id="cam-shoulder">
             <option value="right" ${s.shoulder === 'right' ? 'selected' : ''}>Right</option>
@@ -94,15 +95,15 @@ export class CameraSettingsMenu {
           <label>Invert X</label>
           <input id="cam-inv-x" type="checkbox" ${s.invertX ? 'checked' : ''} />
           <label>Camera Shake Intensity</label>
-          <div class="slider-row"><input id="cam-shake" type="range" min="0" max="150" step="5" value="${Math.round(s.shakeIntensity * 100)}" /><span id="cam-shake-val">${Math.round(s.shakeIntensity * 100)}%</span></div>
+          <div class="slider-row"><input id="cam-shake" type="range" min="0" max="150" step="5" value="${escapeHtml(Math.round(s.shakeIntensity * 100))}" /><span id="cam-shake-val">${escapeHtml(Math.round(s.shakeIntensity * 100))}%</span></div>
           <label>First-Person Option</label>
           <input id="cam-fp" type="checkbox" ${s.firstPerson ? 'checked' : ''} />
           <label>Stick Dead Zone</label>
-          <div class="slider-row"><input id="cam-dead" type="range" min="0.05" max="0.4" step="0.01" value="${s.deadzone}" /><span id="cam-dead-val">${s.deadzone.toFixed(2)}</span></div>
+          <div class="slider-row"><input id="cam-dead" type="range" min="0.05" max="0.4" step="0.01" value="${escapeHtml(s.deadzone)}" /><span id="cam-dead-val">${escapeHtml(s.deadzone.toFixed(2))}</span></div>
           <label>Controller Vibration</label>
           <input id="cam-vib" type="checkbox" ${s.vibration ? 'checked' : ''} />
           <label>Vibration Intensity</label>
-          <div class="slider-row"><input id="cam-vib-int" type="range" min="0" max="100" step="5" value="${Math.round(s.vibrationIntensity * 100)}" /><span id="cam-vib-int-val">${Math.round(s.vibrationIntensity * 100)}%</span></div>
+          <div class="slider-row"><input id="cam-vib-int" type="range" min="0" max="100" step="5" value="${escapeHtml(Math.round(s.vibrationIntensity * 100))}" /><span id="cam-vib-int-val">${escapeHtml(Math.round(s.vibrationIntensity * 100))}%</span></div>
         </div>
         <p class="muted camera-binds">Cycle modes: V / R3. Shoulder: Alt, Z, or D-Pad Left. Aim: RMB / LT / L2. Cinematic drive: T or R3 while driving. Melee: B / D-Pad Down.</p>
         <button class="menu-btn" type="button" id="cam-reset">Reset to BANKDRILL Defaults</button>
