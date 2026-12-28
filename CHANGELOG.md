@@ -131,3 +131,59 @@ Initial JS dropped from one 5.41 MB file to about 0.93 MB raw / 0.24 MB gzip bef
 - `npm run build`: succeeded; `dist/index.html` still uses `./assets/...`
 - Production preview smoke on `/?debug=1`: title rendered, zero console errors, zero 404s, 23/23 catalog loads, 20/20 Mint models, Rapier ready with 132 colliders, daytime clear free roam, HUD/camera intact, WASD moved the player (`z` 8 → 7.49), Escape paused
 - Existing gameplay functionality verified intact after the split and asset cleanup
+
+## Phase 3 — Modular refactor of Game, Humanoid, and UI
+
+Date: 2026-12-28  
+Branch: `cursor/phase1-tests-ci-hardening-3cbc`  
+Scope: same review PR. Not merged to `main`. Not deployed to production.
+
+### 1. Split `src/Game.ts` into gameplay subsystems
+
+**Affected files:** `src/Game.ts`, `src/game/actors.ts`, `src/game/combatMath.ts`, `src/game/playLoop.ts`, `src/game/vehicleControl.ts`, `src/game/armoryPreview.ts`, `src/game/menuFlow.ts`, `src/game/debugHooks.ts`
+
+**Risk evaluation:** Medium. Combat, movement, vehicle entry, co-op partner AI, mission scoring, HUD sync, and `?debug=1` hooks must keep the same behavior. `Game` remains the public orchestrator imported by `main.ts`.
+
+**Implementation:** Moved actor types, hitscan math, the player/combat/enemy/mission loop, vehicle enter/drive, armory preview rendering, inventory/settings navigation, and debug hooks out of `Game.ts`. `Game.ts` is now 995 lines and still owns boot, session start, rendering, and the debug method names used by `?debug=1`.
+
+**Verification:** `npx tsc --noEmit` clean after the split. Gameplay smoke is recorded below.
+
+### 2. Split `src/characters/Humanoid.ts`
+
+**Affected files:** `src/characters/Humanoid.ts`, `src/characters/humanoidParts.ts`, `src/characters/humanoidBuilders.ts`, `src/characters/weaponMesh.ts`, `src/characters/humanoidAnim.ts`
+
+**Risk evaluation:** Medium. Guard One, Guard Two, the four Intruders, and both Civilians must keep the same proportions, outfits, faces, and procedural poses. Existing imports of `createHumanoid`, `animateHumanoid`, `attachWeapon`, `createWeaponMesh`, and `setMask` stay on `Humanoid.ts`.
+
+**Implementation:** Mesh helpers, materials, photo faces, and boots moved to `humanoidParts.ts`. Character construction moved to `humanoidBuilders.ts`. Weapon meshes moved to `weaponMesh.ts`. Pose reset and `animateHumanoid` moved to `humanoidAnim.ts`. `Humanoid.ts` is the 85-line public facade.
+
+**Verification:** Typecheck passed. Character select and free-roam spawn still construct the same rigs.
+
+### 3. Split `src/ui/UI.ts`
+
+**Affected files:** `src/ui/UI.ts`, `src/ui/shellMarkup.ts`, `src/ui/hudView.ts`
+
+**Risk evaluation:** Medium. Screen markup, button `data-act` bindings, and HUD updates must stay identical. Dynamic debrief and progress strings still go through `escapeHtml()`.
+
+**Implementation:** The mounted screen HTML moved to `shellMarkup()`. HUD vitals, prompts, co-op overlay, and portraits moved to `HudView`. `UI` still owns screen switching, menus, and handler wiring.
+
+**Verification:** Typecheck passed. Title, character select, camera settings, and HUD were exercised in the production preview.
+
+### 4. Remove unused `FollowCamera.ts`
+
+**Affected files:** deleted `src/camera/FollowCamera.ts`
+
+**Risk evaluation:** Low. The file was a one-line re-export of `BankdrillCameraSystem` and had no remaining imports.
+
+**Implementation:** Confirmed zero references outside the file itself, then removed it.
+
+**Verification:** Repository search finds no `FollowCamera` references.
+
+### 5. Tests and verification
+
+**Affected files:** `src/__tests__/phase3Modules.test.ts`
+
+**Verification results:**
+- `npm test`: 10 files, 39 tests, all passing
+- `npx tsc --noEmit`: zero errors
+- `npm run build`: succeeded; `dist/index.html` still uses `./assets/...`. Initial chunks remain `index` 326.46 kB / 94.76 kB gzip and `three` 600.19 kB / 148.69 kB gzip. Rapier, PostFX, FBXLoader, and Mission 01 stay async.
+- Production preview smoke on `/?debug=1`: title rendered, zero console errors, zero 404s, 20/20 Mint models, Rapier ready with 132 colliders, Camera Settings opened, Character Select switched to Guard Two, daytime clear free roam, WASD moved the player (`z` 8 → 7.49), Mission 01 started into cinematic step 1.
